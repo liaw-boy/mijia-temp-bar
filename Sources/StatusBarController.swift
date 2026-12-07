@@ -10,6 +10,9 @@ final class StatusBarController: NSObject {
     private var bluetoothManager: BluetoothManager!
     private let deviceStore: DeviceStore
     private var states: [String: DeviceState] = [:]
+    // 讀歷史途中延長了保存天數：那次的「已讀到」是照舊天數算的，不能寫回去，否則新納入的空白永遠不補
+    private var retentionGeneration = 0
+    private var gapGeneration: [String: Int] = [:]
     private var shownID: String?   // 狀態列目前顯示的裝置 (維持附近那台，不在兩台間跳)
     private var displayStyle: DisplayStyle = .statsBadge
     private var hideWhenDisconnected: Bool = true  // 「僅連線時顯示」：全部裝置都連不到才隱藏
@@ -432,11 +435,13 @@ extension StatusBarController: BluetoothManagerDelegate {
     private static let backfillCoveredKey = "HistoryBackfillCoveredUntil"  // [裝置 id: 上次完整讀過裝置歷史的時間]
 
     func historyRetentionExtended() {
+        retentionGeneration += 1
         UserDefaults.standard.removeObject(forKey: Self.backfillCoveredKey)
         bluetoothManager.resetHistoryRetry()
     }
 
     func historyGapStart(deviceID: String, interval: TimeInterval) -> Date? {
+        gapGeneration[deviceID] = retentionGeneration
         let covered = (UserDefaults.standard.dictionary(forKey: Self.backfillCoveredKey) as? [String: Date])?[deviceID]
         return DeviceHistory.gapStart(points: HistoryManager.forDevice(deviceID).points.map(\.timestamp), now: Date(),
                                       coveredUntil: covered, interval: interval, retentionDays: HistoryManager.retentionDays)
@@ -445,7 +450,7 @@ extension StatusBarController: BluetoothManagerDelegate {
     func didReceiveHourlyHistory(_ records: [HourlyRecord], deviceNow: UInt32, reading: SensorReading,
                                  deviceID: String, coveredThrough: Date?) {
         guard deviceStore.device(deviceID) != nil else { return }
-        if let through = coveredThrough {
+        if let through = coveredThrough, gapGeneration[deviceID] == retentionGeneration {
             var covered = UserDefaults.standard.dictionary(forKey: Self.backfillCoveredKey) as? [String: Date] ?? [:]
             covered[deviceID] = through
             UserDefaults.standard.set(covered, forKey: Self.backfillCoveredKey)

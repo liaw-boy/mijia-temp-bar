@@ -66,6 +66,8 @@ class StatusBarController:
         self._status_write_source: Optional[int] = None
         self._last_status_write = 0.0
         self._discovery_dialog: Optional[device_dialogs.DiscoveryDialog] = None
+        self._retention_generation = 0  # 每次延長保存天數加一
+        self._gap_generation: Dict[str, int] = {}  # 各裝置開始查空白時的 generation
         self._last_tray_key: Optional[tuple] = None
         self._menu: Optional[Gtk.Menu] = None
         self._load_preferences()
@@ -414,6 +416,7 @@ class StatusBarController:
         self._schedule_status_write()
 
     def history_gap_start(self, device_id: str, interval: float) -> Optional[float]:
+        self._gap_generation[device_id] = self._retention_generation
         covered = settings.get(device_history.COVERED_KEY)
         covered_until = covered.get(device_id) if isinstance(covered, dict) else None
         if not isinstance(covered_until, (int, float)):
@@ -424,6 +427,7 @@ class StatusBarController:
 
     def history_retention_extended(self) -> None:
         """保存天數變長：清掉「裝置歷史已讀到哪裡」，讓更早的空白也能補。"""
+        self._retention_generation += 1
         settings.set(device_history.COVERED_KEY, {})
         self.bluetooth_manager.reset_history_retry()
 
@@ -431,7 +435,9 @@ class StatusBarController:
                                    reading: SensorReading, covered_through: Optional[float]) -> None:
         if self.device_store.get(device_id) is None:
             return
-        if covered_through is not None:  # 裝置歷史已讀到這裡：之前補不到的空白 (裝置也沒紀錄) 之後不再重讀
+        # 讀歷史途中延長了保存天數：那次的「已讀到」是照舊天數算的，不寫回去，否則新納入的空白永遠不補
+        stale = self._gap_generation.get(device_id) != self._retention_generation
+        if covered_through is not None and not stale:  # 裝置歷史已讀到這裡：之前補不到的空白 (裝置也沒紀錄) 之後不再重讀
             covered = settings.get(device_history.COVERED_KEY)
             covered = dict(covered) if isinstance(covered, dict) else {}
             covered[device_id] = covered_through
