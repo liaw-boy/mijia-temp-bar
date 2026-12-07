@@ -26,22 +26,24 @@ class DevicesSection:
         for device in self.controller.devices:
             self._add_device_row(device)
         self.dashboard._add_row(
-            self.card, "搜尋新裝置", "掃描附近約 20 秒，勾選後加入；不會自動加入別人的溫濕度計。",
-            [self._button("搜尋…", self.controller.open_discovery)],
+            self.card, "加入其他溫濕度計" if self.controller.devices else "尚未加入裝置",
+            "掃描附近的裝置後勾選加入；移除裝置不會刪除它的歷史紀錄。",
+            [self._button("搜尋新裝置…", self.controller.open_discovery)],
         )
         self.card.show_all()
 
     def _add_device_row(self, device: Device) -> None:
         c = self.controller
         is_primary = device.id == c.primary_id
+        multiple = len(c.devices) > 1
         controls = []
-        if not is_primary:
-            controls.append(self._button("設為狀態列", lambda: c.set_primary(device.id)))
-        controls.append(self._button("改名", lambda: self.dashboard.run_busy(
+        if multiple and not is_primary:
+            controls.append(self._button("顯示在狀態列", lambda: c.set_primary(device.id)))
+        controls.append(self._button("重新命名…", lambda: self.dashboard.run_busy(
             lambda: c.rename_device(device.id, self.dashboard))))
-        controls.append(self._button("移除", lambda: self.dashboard.run_busy(
+        controls.append(self._button("移除…", lambda: self.dashboard.run_busy(
             lambda: c.remove_device(device.id, self.dashboard))))
-        title = f"{device.name}  (狀態列)" if is_primary else device.name
+        title = f"{device.name}  ★ 狀態列顯示中" if multiple and is_primary else device.name
         self.dashboard._add_row(self.card, title, self._caption_text(device), controls)
         self._captions[device.id] = self.dashboard._last_caption
 

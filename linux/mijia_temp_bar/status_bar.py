@@ -425,6 +425,7 @@ class StatusBarController:
     def history_retention_extended(self) -> None:
         """保存天數變長：清掉「裝置歷史已讀到哪裡」，讓更早的空白也能補。"""
         settings.set(device_history.COVERED_KEY, {})
+        self.bluetooth_manager.reset_history_retry()
 
     def did_receive_hourly_history(self, device_id: str, records: list, device_now: int,
                                    reading: SensorReading, covered_through: Optional[float]) -> None:

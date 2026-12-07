@@ -54,7 +54,7 @@ def _build_widget():
     gi.require_version("Gtk", "3.0")
     from gi.repository import Gtk, Pango
 
-    from .icons import layout_size, make_layout, show_layout
+    from .icons import make_layout, show_layout
 
     INK = (0.13, 0.15, 0.14)
     LEAN = 0.12

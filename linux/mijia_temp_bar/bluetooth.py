@@ -189,6 +189,10 @@ class BluetoothManager:
         asyncio.set_event_loop(self._loop)
         self._loop.run_forever()
 
+    def reset_history_retry(self) -> None:
+        """保存天數變長：更早的空白下次連線就讀，不必等重試間隔 (主執行緒呼叫)。"""
+        self._call(self._last_history_attempt.clear)
+
     def _call(self, fn: Callable, *args) -> None:
         self._loop.call_soon_threadsafe(fn, *args)
 
@@ -306,8 +310,9 @@ class BluetoothManager:
             covered = device_history.real_end(max(records, key=lambda r: r.index), device_now, now)
         else:
             covered = None
-        if complete and not reached_end:
-            self._last_history_attempt.pop(address, None)  # 這一段讀完了，下次連線就接著讀下一段
+        if complete:
+            # 讀完了 (或這一段讀完)：3 小時的重試間隔只用在沒讀完的情況，下次有新空白或下一段就直接讀
+            self._last_history_attempt.pop(address, None)
         note = "" if reached_end else (" (還有更新的，下次接著讀)" if complete else " (未讀完)")
         mijia_log(f"收到裝置歷史 {len(records)} 筆 [{address}]{note}")
         self._emit("did_receive_hourly_history", address, records, device_now, reading, covered)

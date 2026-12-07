@@ -194,10 +194,11 @@ class DashboardWindow(Gtk.Window):
         self.device_combo.set_tooltip_text("選擇要查看的裝置")
         self.device_combo.connect("changed", self._handle_device_changed)
         title_row.pack_start(self.device_combo, False, False, 0)
-        # 下拉選單只決定儀表板看哪一台；按這個按鈕才改狀態列顯示的主裝置
-        self.primary_button = Gtk.Button(label="設為狀態列")
-        self.primary_button.set_no_show_all(True)  # 沒有裝置時保持隱藏 (show_all 不會把它打開)
-        self.primary_button.set_size_request(104, -1)  # 固定寬度：換標籤時面板不會跟著變寬
+        # 下拉選單只決定儀表板看哪一台；按這個按鈕才改狀態列顯示的主裝置 (只有一台時隱藏)
+        self.primary_button = Gtk.Button(label="顯示在狀態列")
+        self.primary_button.set_no_show_all(True)  # 沒有裝置或只有一台時保持隱藏 (show_all 不會把它打開)
+        self.primary_button.set_size_request(132, -1)  # 固定寬度：換標籤時面板不會跟著變寬
+        self.primary_button.set_tooltip_text("狀態列的溫濕度顯示這一台")
         self.primary_button.set_valign(Gtk.Align.CENTER)
         self.primary_button.connect("clicked", lambda _b: self._make_selected_primary())
         title_row.pack_start(self.primary_button, False, False, 0)
@@ -213,7 +214,7 @@ class DashboardWindow(Gtk.Window):
         switcher = Gtk.StackSwitcher()
         switcher.set_stack(self.stack)
         switcher.set_valign(Gtk.Align.CENTER)
-        header.pack_end(switcher, False, False, 0)
+        header.set_center_widget(switcher)  # 分頁切換置中，與 macOS 一致
         return header
 
     def refresh_status(self) -> None:
@@ -286,9 +287,9 @@ class DashboardWindow(Gtk.Window):
         # 開源廣播裝置本來就持續更新，沒有「立即更新」
         self.refresh_button.set_sensitive(device is not None and device.kind == KIND_STOCK)
         is_primary = device is not None and device.id == self.controller.primary_id
-        self.primary_button.set_label("✓ 狀態列" if is_primary else "設為狀態列")
+        self.primary_button.set_label("★ 狀態列顯示中" if is_primary else "顯示在狀態列")
         self.primary_button.set_sensitive(device is not None and not is_primary)
-        self.primary_button.set_visible(device is not None)
+        self.primary_button.set_visible(device is not None and len(self.controller.devices) > 1)
         if state.reading is not None:
             self._show_reading(state.reading)
         else:

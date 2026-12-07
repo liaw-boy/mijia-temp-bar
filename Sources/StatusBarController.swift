@@ -433,6 +433,7 @@ extension StatusBarController: BluetoothManagerDelegate {
 
     func historyRetentionExtended() {
         UserDefaults.standard.removeObject(forKey: Self.backfillCoveredKey)
+        bluetoothManager.resetHistoryRetry()
     }
 
     func historyGapStart(deviceID: String, interval: TimeInterval) -> Date? {

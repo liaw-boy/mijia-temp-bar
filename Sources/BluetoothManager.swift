@@ -119,6 +119,11 @@ final class BluetoothManager: NSObject {
         scheduleTick(after: 0)
     }
 
+    /// 保存天數變長：更早的空白下次連線就讀，不必等重試間隔
+    func resetHistoryRetry() {
+        lastHistoryAttempt.removeAll()
+    }
+
     func setRefreshInterval(_ seconds: TimeInterval) {
         refreshInterval = seconds
         UserDefaults.standard.set(seconds, forKey: "RefreshIntervalSeconds")
@@ -722,8 +727,9 @@ extension BluetoothManager: CBPeripheralDelegate {
         } else {
             covered = run.records.max(by: { $0.index < $1.index }).map { DeviceHistory.realEnd($0, deviceNow: deviceNow, now: now) }
         }
-        if run.complete && !reachedEnd {
-            lastHistoryAttempt[id] = nil  // 這一段讀完了，下次連線就接著讀下一段
+        if run.complete {
+            // 讀完了 (或這一段讀完)：3 小時的重試間隔只用在沒讀完的情況，下次有新空白或下一段就直接讀
+            lastHistoryAttempt[id] = nil
         }
         mijiaLog("收到裝置歷史 \(run.records.count) 筆 [\(id)]\(reachedEnd ? "" : run.complete ? " (還有更新的，下次接著讀)" : " (未讀完)")")
         delegate?.didReceiveHourlyHistory(run.records, deviceNow: deviceNow, reading: run.reading,
