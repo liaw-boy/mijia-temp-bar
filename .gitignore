@@ -11,3 +11,8 @@ AppIcon.icns
 *.o
 *.dylib
 *.zip
+.env
+.env.*
+*.pem
+*.p12
+*.key
