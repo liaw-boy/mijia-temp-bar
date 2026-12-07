@@ -14,7 +14,7 @@ from mijia_temp_bar.devices import KIND_BROADCAST, KIND_STOCK, Device
 from mijia_temp_bar.parsers import SensorReading
 from mijia_temp_bar.status_file import build_status_payload
 
-A, B = "A4:C1:38:8C:9B:32", "AA:BB:CC:DD:EE:FF"
+A, B = "A4:C1:38:00:00:01", "AA:BB:CC:DD:EE:FF"
 WHEN = datetime(2026, 11, 14, 9, 30, 0)
 
 

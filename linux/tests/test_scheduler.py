@@ -9,7 +9,7 @@ from mijia_temp_bar.scheduler import (
     pick_next_due,
 )
 
-A, B = "A4:C1:38:8C:9B:32", "AA:BB:CC:DD:EE:FF"
+A, B = "A4:C1:38:00:00:01", "AA:BB:CC:DD:EE:FF"
 
 
 class PickNextDueTests(unittest.TestCase):

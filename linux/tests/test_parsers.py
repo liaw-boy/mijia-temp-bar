@@ -11,7 +11,7 @@ from mijia_temp_bar.parsers import (
     parse_stock_gatt,
 )
 
-MAC = bytes.fromhex("a4c1388c9b32")
+MAC = bytes.fromhex("a4c138000001")
 
 
 def atc1441_packet(temp: float, hum: int, bat: int, mv: int) -> bytes:

@@ -36,7 +36,7 @@ do {
     check(AdvertisementParser.parseStockGATT(hex("1b0920")) == nil, "原廠 GATT 長度不足")
     check(AdvertisementParser.batteryFromVoltage(2.6) == 55, "電壓換算電量")
 
-    let mac = hex("a4c1388c9b32")
+    let mac = hex("a4c138000001")
     var atc = mac; atc.append(hex("00eb2d57" + "0b86" + "01"))   // 23.5°C 45% 87% 2950mV
     let a = AdvertisementParser.parseEnvironmental(atc)!
     check(a.temperature == 23.5 && a.humidity == 45 && a.batteryPercent == 87 && a.voltage == 2.95 && a.mode == AdvertisementParser.modeATC, "ATC1441")
@@ -87,7 +87,7 @@ do {
     check(DeviceList.parse(messy) == [a], "丟棄格式錯誤與重複")
     check(DeviceList.parse([["id": A, "name": "  ", "kind": "stock"]]).first?.name == "溫濕度計 1", "空白名稱給預設")
     check(DeviceList.defaultName(existing: [DeviceRecord(id: A, name: "溫濕度計 1", kind: .stock)]) == "溫濕度計 2", "預設名稱編號")
-    check(DeviceList.fileID("A4:C1:38:8C:9B:32") == "A4C1388C9B32" && DeviceList.fileID("../..") == "unknown", "安全檔名")
+    check(DeviceList.fileID("A4:C1:38:00:00:01") == "A4C138000001" && DeviceList.fileID("../..") == "unknown", "安全檔名")
     check((try? DeviceList.rename([a], id: A, to: "   ")) == nil, "空白名稱拒絕")
     check((try? DeviceList.cleanName(String(repeating: "字", count: 25))) == nil, "名稱過長拒絕")
     check(DeviceList.resolvePrimary([a, b], "missing") == A && DeviceList.resolvePrimary([], A) == nil, "主裝置解析")

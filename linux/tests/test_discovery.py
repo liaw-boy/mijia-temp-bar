@@ -14,7 +14,7 @@ from mijia_temp_bar.discovery import (
 )
 from mijia_temp_bar.parsers import MODE_BTHOME, Measurement
 
-A, B, C = "A4:C1:38:8C:9B:32", "A4:C1:38:00:11:22", "A4:C1:38:33:44:55"
+A, B, C = "A4:C1:38:00:00:01", "A4:C1:38:00:11:22", "A4:C1:38:33:44:55"
 BTHOME = bytes.fromhex("40" "0001" "015a" "022909" "03d711" "0c860b")
 
 

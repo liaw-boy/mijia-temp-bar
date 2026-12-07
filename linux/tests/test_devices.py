@@ -17,16 +17,16 @@ from mijia_temp_bar.devices import (
     serialize_devices,
 )
 
-A = "A4:C1:38:8C:9B:32"
+A = "A4:C1:38:00:00:01"
 B = "A4:C1:38:00:11:22"
 
 
 class IdTests(unittest.TestCase):
     def test_normalize_id(self):
-        self.assertEqual(normalize_id(" a4:c1:38:8c:9b:32 "), A)
+        self.assertEqual(normalize_id(" a4:c1:38:00:00:01 "), A)
 
     def test_file_id_strips_separators(self):
-        self.assertEqual(file_id(A), "A4C1388C9B32")
+        self.assertEqual(file_id(A), "A4C138000001")
 
     def test_file_id_blocks_path_traversal(self):
         self.assertEqual(file_id("../../etc/passwd"), "etcpasswd")

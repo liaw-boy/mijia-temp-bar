@@ -3,7 +3,7 @@ import Foundation
 /// 搜尋新裝置時找到的候選溫濕度計
 struct DiscoveredDevice: Equatable {
     let id: String
-    let name: String           // 廣播中的名稱 (例如 LYWSD03MMC、ATC_8C9B32)
+    let name: String           // 廣播中的名稱 (例如 LYWSD03MMC、ATC_000001)
     let kind: DeviceKind
     let rssi: Int?
     let measurement: Measurement?  // 開源廣播型才有即時讀數

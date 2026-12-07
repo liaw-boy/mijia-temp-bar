@@ -35,7 +35,7 @@ _MISSING = object()
 
 @dataclass(frozen=True)
 class Device:
-    id: str     # 藍牙位址 (大寫，例如 A4:C1:38:8C:9B:32)
+    id: str     # 藍牙位址 (大寫，例如 A4:C1:38:00:00:01)
     name: str   # 使用者自訂名稱
     kind: str   # KIND_STOCK / KIND_BROADCAST
 

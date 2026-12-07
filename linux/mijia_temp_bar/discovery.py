@@ -16,7 +16,7 @@ GENERIC_NAMES = {ENVIRONMENTAL_SENSING_UUID: "ATC 溫濕度計", BTHOME_UUID: "B
 @dataclass(frozen=True)
 class Candidate:
     id: str
-    name: str                           # 廣播中的名稱 (例如 LYWSD03MMC、ATC_8C9B32)
+    name: str                           # 廣播中的名稱 (例如 LYWSD03MMC、ATC_000001)
     kind: str
     rssi: Optional[int]
     measurement: Optional[Measurement]  # 開源廣播型才有即時讀數

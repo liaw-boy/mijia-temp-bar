@@ -13,7 +13,7 @@ from mijia_temp_bar.devices import (
     plan_migration,
 )
 
-A = "A4:C1:38:8C:9B:32"
+A = "A4:C1:38:00:00:01"
 B = "A4:C1:38:00:11:22"
 
 
@@ -41,7 +41,7 @@ class CopyWithoutOverwriteTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_copies_and_keeps_source(self):
-        dest = self.dir / "history" / "A4C1388C9B32.json"
+        dest = self.dir / "history" / "A4C138000001.json"
         self.assertTrue(copy_without_overwrite(self.src, dest))
         self.assertEqual(dest.read_bytes(), b"[1, 2, 3]")
         self.assertEqual(self.src.read_bytes(), b"[1, 2, 3]")
@@ -122,7 +122,7 @@ class DeviceStoreMigrationTests(unittest.TestCase):
 
         self.assertEqual([d.id for d in store.devices], [A])
         self.assertEqual(store.primary_id, A)
-        self.assertEqual((self.history_dir / "A4C1388C9B32.json").read_text(encoding="utf-8"), "[]")
+        self.assertEqual((self.history_dir / "A4C138000001.json").read_text(encoding="utf-8"), "[]")
         self.assertEqual(self.settings.data["TargetAddress"], A)  # 舊鍵保留
         self.assertEqual(self.settings.data["LowBatteryAlertTimes"], {A: 1234.0})
         self.assertTrue((self.dir / "settings.pre-multidevice.json").exists())
@@ -138,10 +138,10 @@ class DeviceStoreMigrationTests(unittest.TestCase):
     def test_existing_destination_is_kept(self):
         self.legacy_history.write_text("[1]", encoding="utf-8")
         self.history_dir.mkdir()
-        (self.history_dir / "A4C1388C9B32.json").write_text("[2]", encoding="utf-8")
+        (self.history_dir / "A4C138000001.json").write_text("[2]", encoding="utf-8")
         store = self.make_store({"TargetAddress": A})
         self.assertTrue(store.migrate())
-        self.assertEqual((self.history_dir / "A4C1388C9B32.json").read_text(encoding="utf-8"), "[2]")
+        self.assertEqual((self.history_dir / "A4C138000001.json").read_text(encoding="utf-8"), "[2]")
 
     def test_failed_copy_is_retried_even_after_adding_devices(self):
         self.legacy_history.write_text("[5]", encoding="utf-8")
@@ -157,7 +157,7 @@ class DeviceStoreMigrationTests(unittest.TestCase):
         self.assertEqual([d.id for d in store.devices], [A, B])
         self.assertEqual(store.primary_id, B)  # 使用者在這段期間的主裝置選擇保留
         self.assertFalse(self.settings.data["MigrationPending"])
-        self.assertEqual((self.history_dir / "A4C1388C9B32.json").read_text(encoding="utf-8"), "[5]")
+        self.assertEqual((self.history_dir / "A4C138000001.json").read_text(encoding="utf-8"), "[5]")
         self.assertFalse(store.migrate())
 
     def test_unclaimed_history_goes_to_first_added_device(self):
@@ -183,7 +183,7 @@ class DeviceStoreMigrationTests(unittest.TestCase):
         self.assertTrue(self.settings.data["LegacyHistoryUnclaimed"])  # 留給下一台
 
         store.add([Device(A, "客廳", KIND_BROADCAST)])
-        self.assertEqual((self.history_dir / "A4C1388C9B32.json").read_text(encoding="utf-8"), "[9]")
+        self.assertEqual((self.history_dir / "A4C138000001.json").read_text(encoding="utf-8"), "[9]")
         self.assertFalse(self.settings.data["LegacyHistoryUnclaimed"])
 
 
