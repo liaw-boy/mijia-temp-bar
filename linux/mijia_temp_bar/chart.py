@@ -13,14 +13,13 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gtk, Pango  # noqa: E402
 
+from .chart_sampling import Point, thin  # noqa: E402
 from .history import HistoryPoint  # noqa: E402
 from .icons import layout_size, make_layout, rounded_rect, show_layout  # noqa: E402
 
 TEMP_COLOR = (1.0, 0.48, 0.12)  # 暖橙
 HUM_COLOR = (0.05, 0.68, 1.0)   # 湛藍
 VOLT_COLOR = (0.10, 0.88, 0.52)
-
-Point = Tuple[float, float]
 
 BAT_COLOR = (0.10, 0.88, 0.52)  # 翠綠 (電池電量)
 
@@ -270,9 +269,9 @@ class ChartView(Gtk.DrawingArea):
 
         # 2. 基於真實時間計算座標點 (X 嚴格單調遞增，永不折返交叉)
         xs = [self._x_for(p.timestamp, start, span, rect) for p in self.points]
-        coords_t = [(x, y_t(p.temperature)) for x, p in zip(xs, self.points)]
-        coords_h = [(x, y_h(p.humidity)) for x, p in zip(xs, self.points)]
-        coords_b = [(x, y_h(float(p.batteryPercent))) for x, p in zip(xs, self.points)]
+        coords_t = thin([(x, y_t(p.temperature)) for x, p in zip(xs, self.points)])
+        coords_h = thin([(x, y_h(p.humidity)) for x, p in zip(xs, self.points)])
+        coords_b = thin([(x, y_h(float(p.batteryPercent))) for x, p in zip(xs, self.points)])
 
         # 3. 底部光暈與主折線
         self._draw_gradient_area(cr, coords_b, rect.bottom, BAT_COLOR, 0.10)
@@ -337,7 +336,7 @@ class ChartView(Gtk.DrawingArea):
             show_layout(cr, layout, rect.x - w - 14, y - h / 2, (0.6, 0.6, 0.6))
 
         # 2~3. 基於時間計算座標、漸層區域與主線
-        coords = [(self._x_for(p.timestamp, start, span, rect), y_for(v)) for p, v in zip(self.points, values)]
+        coords = thin([(self._x_for(p.timestamp, start, span, rect), y_for(v)) for p, v in zip(self.points, values)])
         self._draw_gradient_area(cr, coords, rect.bottom, color, 0.25)
         self._draw_line(cr, coords, color, 2.6)
 

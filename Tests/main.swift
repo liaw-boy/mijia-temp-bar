@@ -412,6 +412,24 @@ do {
     check(DeviceHistory.fill(existing: existing, records: [], deviceNow: 0, now: now, voltage: 3, battery: 90) == existing, "沒有紀錄不變")
 }
 
+// MARK: - 折線圖座標精簡
+do {
+    func xy(_ points: [CGPoint]) -> [[Double]] { points.map { [Double($0.x), Double($0.y)] } }
+    let sparse = (0..<300).map { CGPoint(x: 58 + Double($0) * 2, y: Double($0 % 7)) }
+    check(xy(ChartSampling.thin(sparse)) == xy(sparse), "點不密集時原樣保留")
+    check(ChartSampling.thin([]).isEmpty, "沒有資料")
+    let column = [5.0, 1, 7, 9, 6].enumerated().map { CGPoint(x: 10 + Double($0.offset) / 10, y: $0.element) }
+    check(ChartSampling.thin(column).map { Double($0.y) } == [5, 1, 9, 6], "同一欄只留首、最低、最高、末")
+    var dense = (0..<10_000).map { CGPoint(x: 58 + Double($0) / 100, y: 50 + Double($0 % 3) * 0.1) }
+    dense[5_050].y = 99  // 同一欄中間的單點尖峰與低谷
+    dense[5_060].y = 1
+    let thinned = xy(ChartSampling.thin(dense)), original = xy(dense)
+    check(thinned.contains(original[5_050]) && thinned.contains(original[5_060]), "尖峰與低谷保留")
+    check(thinned.first == original.first && thinned.last == original.last, "首尾保留")
+    check(zip(thinned, thinned.dropFirst()).allSatisfy { $0[0] <= $1[0] }, "x 維持由小到大")
+    check(thinned.count <= 4 * 101, "每欄最多 4 點")
+}
+
 try? FileManager.default.removeItem(at: testRoot)
 print("通過 \(passed) 項，失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

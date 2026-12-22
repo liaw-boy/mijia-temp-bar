@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "Sources/ChartView.swift": {
-    "mtime": 1794732993.811692,
-    "seen": 1796615288.027443,
-    "ast_hash": "0728a032ed7c5427f8b9681d660fccd2",
+    "mtime": 1797912879.447985,
+    "seen": 1797913214.732197,
+    "ast_hash": "bfd42842ab36d6e86e575233ec58a288",
     "semantic_hash": ""
   },
   "Sources/DashboardSettingsPane.swift": {
@@ -186,9 +186,9 @@
     "semantic_hash": ""
   },
   "Tests/main.swift": {
-    "mtime": 1796616426.394598,
-    "seen": 1796787171.804668,
-    "ast_hash": "05cd0b9c7176e247c9e5e1db484239bb",
+    "mtime": 1797913245.9315832,
+    "seen": 1797913344.0093188,
+    "ast_hash": "e954bb73954993cb405598f4bb6ae4e9",
     "semantic_hash": ""
   },
   "bundle.sh": {
@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/chart.py": {
-    "mtime": 1794732999.9696236,
-    "seen": 1796615288.0274649,
-    "ast_hash": "97a2a9c5bf6c4f2dfd3d9c1c7b022b3a",
+    "mtime": 1797912879.4485943,
+    "seen": 1797913214.732234,
+    "ast_hash": "cf7231a85fcabea6187a42a25dc26b75",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/dashboard.py": {
@@ -444,9 +444,9 @@
     "semantic_hash": ""
   },
   "linux/tests/test_scheduler.py": {
-    "mtime": 1796616426.3987062,
-    "seen": 1796787171.8047009,
-    "ast_hash": "f14875a24a192634ee8ce6e9f1d81c0d",
+    "mtime": 1797913372.0998943,
+    "seen": 1797913398.02794,
+    "ast_hash": "3dcb9bb0f251bac4ee6c27a602c85a31",
     "semantic_hash": ""
   },
   "linux/tests/test_status_file.py": {
@@ -468,9 +468,9 @@
     "semantic_hash": ""
   },
   "test_mac.sh": {
-    "mtime": 1794731785.5657523,
-    "seen": 1796615288.027487,
-    "ast_hash": "543392e10155c1f7e9ffb8c238fc3d00",
+    "mtime": 1797912879.4489098,
+    "seen": 1797913214.7322712,
+    "ast_hash": "b3cbaa61f102b5a461db67a5fd2025eb",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -531,6 +531,24 @@
     "mtime": 1796616236.1027439,
     "seen": 1796787171.8047009,
     "ast_hash": "88528dc1f2fe52e6337916c7da4c60eb",
+    "semantic_hash": ""
+  },
+  "Sources/ChartSampling.swift": {
+    "mtime": 1797912879.396252,
+    "seen": 1797913214.732196,
+    "ast_hash": "cc4e49d221f76220103f24fe70a45abd",
+    "semantic_hash": ""
+  },
+  "linux/mijia_temp_bar/chart_sampling.py": {
+    "mtime": 1797912879.4068382,
+    "seen": 1797913214.732235,
+    "ast_hash": "b88d2c132c170dacc222315f3f740344",
+    "semantic_hash": ""
+  },
+  "linux/tests/test_chart_sampling.py": {
+    "mtime": 1797913245.932533,
+    "seen": 1797913344.01011,
+    "ast_hash": "c2131a3f015c59042ed5f0620b54676e",
     "semantic_hash": ""
   }
 }

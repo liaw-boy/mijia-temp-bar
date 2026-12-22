@@ -95,6 +95,7 @@ final class ChartView: NSView {
                 }
             }
 
+            guard nearest != hoveredPoint else { return }  // 還在同一點上就不重畫
             let ptX = graphRect.minX + CGFloat(nearest.timestamp.timeIntervalSince(startTime) / totalSpan) * graphRect.width
             hoveredPoint = nearest
             hoveredPointCoord = CGPoint(x: ptX, y: location.y)
@@ -288,6 +289,9 @@ final class ChartView: NSView {
             coordsH.append(CGPoint(x: x, y: yH))
             coordsB.append(CGPoint(x: x, y: yB))
         }
+        coordsT = ChartSampling.thin(coordsT)
+        coordsH = ChartSampling.thin(coordsH)
+        coordsB = ChartSampling.thin(coordsB)
 
         // 3. 繪製底部光暈與主折線 (分層渲染：電量輕柔漸層、濕度與溫度漸層)
         drawGradientArea(coords: coordsB, minY: graphRect.minY, color: batColor.withAlphaComponent(0.08), in: ctx)
@@ -408,6 +412,7 @@ final class ChartView: NSView {
             let y = graphRect.minY + CGFloat((val - minVal) / (maxVal - minVal)) * graphRect.height
             coords.append(CGPoint(x: x, y: y))
         }
+        coords = ChartSampling.thin(coords)
 
         // 3. 漸層區域與主線
         drawGradientArea(coords: coords, minY: graphRect.minY, color: mainColor.withAlphaComponent(0.25), in: ctx)

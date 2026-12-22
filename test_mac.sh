@@ -20,6 +20,7 @@ SWIFTC="${SWIFTC:-swiftc}"
     Sources/NetworkSignature.swift \
     Sources/UpdateChecker.swift \
     Sources/DeviceHistory.swift \
+    Sources/ChartSampling.swift \
     Tests/Stubs.swift \
     Tests/main.swift \
     -o "$OUT"
