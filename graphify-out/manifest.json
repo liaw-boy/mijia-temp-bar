@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "Sources/ChartView.swift": {
-    "mtime": 1797915578.345692,
-    "seen": 1797915762.704407,
-    "ast_hash": "4d95aa677a45346dfaf628aeae833f42",
+    "mtime": 1797917364.5686765,
+    "seen": 1797917435.443199,
+    "ast_hash": "ed5c00b601f24b4ab1bfd7fad21e72a5",
     "semantic_hash": ""
   },
   "Sources/DashboardSettingsPane.swift": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "Sources/DashboardWindowController.swift": {
-    "mtime": 1797915710.3920498,
-    "seen": 1797915762.7044091,
-    "ast_hash": "ae1c0e505bbacb23f364dbe66ec70d06",
+    "mtime": 1797917364.5624523,
+    "seen": 1797917435.443201,
+    "ast_hash": "77177e18ed4412b0c36c38e8dc0351c0",
     "semantic_hash": ""
   },
   "Sources/DeviceDiscovery.swift": {
@@ -192,9 +192,9 @@
     "semantic_hash": ""
   },
   "bundle.sh": {
-    "mtime": 1794735009.8103669,
-    "seen": 1796615288.0274591,
-    "ast_hash": "03555fe26e2039f2fe8f7ed7415f38d8",
+    "mtime": 1797922596.4066398,
+    "seen": 1797922921.4795752,
+    "ast_hash": "516179a5ea941f0d68087aacb8291232",
     "semantic_hash": ""
   },
   "generate_icon.swift": {
@@ -210,9 +210,9 @@
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/__init__.py": {
-    "mtime": 1794735009.8139334,
-    "seen": 1796615288.027461,
-    "ast_hash": "8d0abf9b5c8c3329720077fe79400651",
+    "mtime": 1797922596.4787185,
+    "seen": 1797922921.479577,
+    "ast_hash": "460b30f35d4df227f893518d4b78970a",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/__main__.py": {
@@ -336,9 +336,9 @@
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/parsers.py": {
-    "mtime": 1793105497.7020311,
-    "seen": 1796615288.027474,
-    "ast_hash": "8d94ffe32d7fbca949f4e0b96773c010",
+    "mtime": 1797922907.1612089,
+    "seen": 1797922921.479594,
+    "ast_hash": "4bdcfee842b13087f41378f60849e12b",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/presence.py": {
@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "linux/tests/test_parsers.py": {
-    "mtime": 1796616426.398118,
-    "seen": 1796787171.804699,
-    "ast_hash": "c187a3bb17cbfae438d4c6a43d2b79fd",
+    "mtime": 1797922907.165589,
+    "seen": 1797922921.479606,
+    "ast_hash": "1911bc3fc6140218afa6c4a7b8557f1a",
     "semantic_hash": ""
   },
   "linux/tests/test_policies.py": {
@@ -480,9 +480,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797915611.625145,
-    "seen": 1797915762.704472,
-    "ast_hash": "b718e7d2f75743f39a366e64369acde8",
+    "mtime": 1797922596.464119,
+    "seen": 1797922921.479614,
+    "ast_hash": "432a8e63e6275e6db5f4c32f529c263e",
     "semantic_hash": ""
   },
   "linux/README.md": {
@@ -516,15 +516,15 @@
     "semantic_hash": ""
   },
   "screenshots/macos-dashboard.png": {
-    "mtime": 1793430879.3069282,
-    "seen": 1796615288.027492,
-    "ast_hash": "3b96cc94d30164eec201982558f84f8e",
+    "mtime": 1797917426.96058,
+    "seen": 1797917435.443265,
+    "ast_hash": "b94ff5b11350600d8b5c14e32ec81861",
     "semantic_hash": ""
   },
   "screenshots/macos-settings.png": {
-    "mtime": 1793430879.3410125,
-    "seen": 1796615288.0274932,
-    "ast_hash": "3df376d0524b228e94600f34b7937d2a",
+    "mtime": 1797917426.9724336,
+    "seen": 1797917435.4432662,
+    "ast_hash": "ce48c457fd37e4cd598d9712cb2c7159",
     "semantic_hash": ""
   },
   "linux/tests/test_retention_race.py": {
