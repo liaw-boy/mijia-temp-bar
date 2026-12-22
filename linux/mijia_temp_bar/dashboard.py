@@ -16,7 +16,15 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango  # noqa: E402
 
 from . import autostart, device_history, notifications, update_check  # noqa: E402
-from .chart import ChartDataType, ChartView  # noqa: E402
+from .chart import (  # noqa: E402
+    BAT_COLOR,
+    HUM_COLOR,
+    TEMP_COLOR,
+    WARNING_COLOR,
+    ChartDataType,
+    ChartView,
+    MetricTrack,
+)
 from .device_view import create_device_view  # noqa: E402
 from .devices import KIND_STOCK, file_id  # noqa: E402
 from .history import HistoryManager  # noqa: E402
@@ -40,20 +48,23 @@ CSS = b"""
 .mijia-dashboard .header-title { font-size: 15px; font-weight: bold; }
 .mijia-dashboard .model-badge { font-family: monospace; font-size: 10px; font-weight: 600; color: rgb(89, 191, 255); }
 .mijia-dashboard stackswitcher > button { min-width: 64px; }
+.mijia-dashboard .segments > button { background-image: none; box-shadow: none; background-color: rgba(255, 255, 255, 0.05); color: rgb(190, 190, 190); }
+.mijia-dashboard .segments > button:hover { background-color: rgba(255, 255, 255, 0.11); }
+.mijia-dashboard .segments > button:checked { background-color: rgba(255, 255, 255, 0.22); color: white; }
 .mijia-dashboard .status-dot { font-size: 11px; font-weight: 500; }
 .mijia-dashboard .last-update { font-size: 11px; color: rgb(140, 140, 140); }
 .mijia-dashboard .metric-card { border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.08); background-color: rgba(255, 255, 255, 0.05); }
 .mijia-dashboard .card-header { font-size: 12px; font-weight: 500; color: rgb(179, 179, 179); }
-.mijia-dashboard .card-value { font-size: 32px; font-weight: bold; }
-.mijia-dashboard .temp .card-value { color: rgb(255, 122, 31); }
-.mijia-dashboard .hum .card-value { color: rgb(13, 173, 255); }
-.mijia-dashboard .bat .card-value { color: rgb(26, 224, 133); }
+.mijia-dashboard .card-value { font-size: 30px; font-weight: 600; color: white; }
 .mijia-dashboard .card-sub { font-size: 11px; font-weight: 500; color: rgb(179, 179, 179); }
+.mijia-dashboard .card-value.low, .mijia-dashboard .card-sub.low { color: rgb(255, 97, 97); }
 .mijia-dashboard .chart-title { font-size: 14px; font-weight: bold; }
 .mijia-dashboard .section-title { font-size: 12px; font-weight: 600; color: rgb(158, 158, 158); }
 .mijia-dashboard .settings-card { border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08); background-color: rgba(255, 255, 255, 0.05); }
 .mijia-dashboard .row-title { font-size: 13px; font-weight: 500; }
 .mijia-dashboard .row-caption { font-size: 11px; color: rgb(148, 148, 148); }
+.mijia-dashboard .settings-card separator { background-color: rgba(255, 255, 255, 0.08); margin: 0 16px; min-height: 1px; }
+.mijia-dashboard switch:checked { background-image: none; background-color: rgb(48, 120, 220); border-color: rgb(48, 120, 220); }
 .mijia-dashboard .about { font-size: 11px; color: rgb(128, 128, 128); }
 """
 
@@ -225,6 +236,7 @@ class DashboardWindow(Gtk.Window):
 
         switcher = Gtk.StackSwitcher()
         switcher.set_stack(self.stack)
+        switcher.get_style_context().add_class("segments")
         switcher.set_valign(Gtk.Align.CENTER)
         header.set_center_widget(switcher)  # 分頁切換置中，與 macOS 一致
         return header
@@ -315,9 +327,9 @@ class DashboardWindow(Gtk.Window):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
 
         cards = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=11, homogeneous=True)
-        self.temp_value, self.temp_sub = self._add_metric_card(cards, "temp", "溫度")
-        self.hum_value, self.hum_sub = self._add_metric_card(cards, "hum", "相對濕度")
-        self.bat_value, self.bat_sub = self._add_metric_card(cards, "bat", "電池狀態")
+        self.temp_value, self.temp_track, self.temp_sub = self._add_metric_card(cards, "溫度")
+        self.hum_value, self.hum_track, self.hum_sub = self._add_metric_card(cards, "相對濕度")
+        self.bat_value, self.bat_track, self.bat_sub = self._add_metric_card(cards, "電池狀態")
         page.pack_start(cards, False, False, 0)
 
         chart_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -327,6 +339,7 @@ class DashboardWindow(Gtk.Window):
 
         segments = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         segments.get_style_context().add_class("linked")
+        segments.get_style_context().add_class("segments")
         group = None
         for data_type, title in (
             (ChartDataType.OVERVIEW, "總覽"),
@@ -362,10 +375,9 @@ class DashboardWindow(Gtk.Window):
         page.pack_start(self.chart_view, True, True, 0)
         return page
 
-    def _add_metric_card(self, parent: Gtk.Box, css_class: str, category: str) -> Tuple[Gtk.Label, Gtk.Label]:
+    def _add_metric_card(self, parent: Gtk.Box, category: str) -> Tuple[Gtk.Label, MetricTrack, Gtk.Label]:
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         card.get_style_context().add_class("metric-card")
-        card.get_style_context().add_class(css_class)
         card.set_size_request(190, 96)
 
         header = _label(category, "card-header")
@@ -377,6 +389,11 @@ class DashboardWindow(Gtk.Window):
         value.set_margin_start(12)
         card.pack_start(value, True, True, 0)
 
+        track = MetricTrack()
+        track.set_margin_start(8)  # 軌道內縮後與文字左緣對齊
+        track.set_margin_end(8)
+        card.pack_start(track, False, False, 0)
+
         sub = _label("載入中...", "card-sub")
         sub.set_margin_start(14)
         sub.set_margin_bottom(10)
@@ -384,7 +401,17 @@ class DashboardWindow(Gtk.Window):
         card.pack_start(sub, False, False, 0)
 
         parent.pack_start(card, True, True, 0)
-        return value, sub
+        return value, track, sub
+
+    @staticmethod
+    def _set_value(label: Gtk.Label, number: str, unit: str) -> None:
+        """大數字配小一號的單位 (內容都是程式產生的數字，不含外部文字)。"""
+        label.set_markup(f'{number}<span size="11264" weight="medium" foreground="#b3b3b3"> {unit}</span>')
+
+    def _set_battery_low(self, low: bool) -> None:
+        for label in (self.bat_value, self.bat_sub):
+            context = label.get_style_context()
+            (context.add_class if low else context.remove_class)("low")
 
     def _selected_history(self) -> Optional[HistoryManager]:
         return HistoryManager.for_device(self.selected_id) if self.selected_id else None
@@ -393,20 +420,28 @@ class DashboardWindow(Gtk.Window):
         for value, sub in ((self.temp_value, self.temp_sub), (self.hum_value, self.hum_sub), (self.bat_value, self.bat_sub)):
             value.set_text("--")
             sub.set_text("尚無數據")
+        for track in (self.temp_track, self.hum_track, self.bat_track):
+            track.show_band(TEMP_COLOR, None)
+        self._set_battery_low(False)
         self.device_view.set_reading(None, None, None)
 
     def _show_reading(self, r: SensorReading) -> None:
         history = self._selected_history()
-        self.temp_value.set_text(f"{r.temperature:.1f}°C")
+        self._set_value(self.temp_value, f"{r.temperature:.1f}", "°C")
         min_t = history.min_temperature if history and history.min_temperature is not None else r.temperature
         max_t = history.max_temperature if history and history.max_temperature is not None else r.temperature
         self.temp_sub.set_text(f"歷史 {min_t:.1f}° ~ {max_t:.1f}°")
+        marker = (r.temperature - min_t) / (max_t - min_t) if max_t > min_t else 0.5
+        self.temp_track.show_band(TEMP_COLOR, (0.0, 1.0), marker)
 
-        self.hum_value.set_text(f"{r.humidity:.0f}%")
+        self._set_value(self.hum_value, f"{r.humidity:.0f}", "%")
+        self.hum_track.show_band(HUM_COLOR, (0.40, 0.65), r.humidity / 100)  # 亮段是舒適範圍
         self.hum_sub.set_text("舒適" if 40 <= r.humidity <= 65 else ("偏濕" if r.humidity > 65 else "偏乾"))
 
-        self.bat_value.set_text(f"{r.battery_percent}%")
+        self._set_value(self.bat_value, str(r.battery_percent), "%")
         low = r.battery_percent <= 15 or r.voltage <= 2.60
+        self.bat_track.show_band(WARNING_COLOR if low else BAT_COLOR, (0.0, r.battery_percent / 100))
+        self._set_battery_low(low)
         self.bat_sub.set_text(f"{r.voltage:.3f} V · " + ("電量過低，請更換電池" if low else "正常"))
 
         self.device_view.set_reading(r.temperature, r.humidity, r.battery_percent)

@@ -28,9 +28,9 @@ final class ChartView: NSView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
-        layer?.cornerRadius = 14
+        layer?.cornerRadius = 12
         layer?.masksToBounds = true
-        layer?.backgroundColor = NSColor(red: 0.08, green: 0.09, blue: 0.12, alpha: 0.95).cgColor
+        layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.05).cgColor  // 與指標卡片同一種底
         layer?.borderColor = NSColor(white: 1.0, alpha: 0.08).cgColor
         layer?.borderWidth = 1.0
     }
@@ -56,6 +56,12 @@ final class ChartView: NSView {
         needsDisplay = true
     }
 
+    /// 繪圖區 (滑鼠與繪製共用)：總覽上方留圖例、右側留百分比刻度
+    private var graphRect: NSRect {
+        let isOverview = (dataType == .overview)
+        return NSRect(x: 58, y: 34, width: bounds.width - (isOverview ? 112 : 78), height: bounds.height - 34 - (isOverview ? 38 : 20))
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let existing = trackingArea {
@@ -76,9 +82,7 @@ final class ChartView: NSView {
               let startTime = points.first?.timestamp,
               let endTime = points.last?.timestamp else { return }
 
-        let isOverview = (dataType == .overview)
-        let graphRect = NSRect(x: 58, y: 34, width: bounds.width - (isOverview ? 118 : 82), height: bounds.height - 54)
-
+        let graphRect = self.graphRect
         if graphRect.contains(location) {
             let totalSpan = max(60.0, endTime.timeIntervalSince(startTime))
             let hoverSec = Double((location.x - graphRect.minX) / graphRect.width) * totalSpan
@@ -122,7 +126,7 @@ final class ChartView: NSView {
 
         let b = bounds
         let isOverview = (dataType == .overview)
-        let graphRect = NSRect(x: 58, y: 34, width: b.width - (isOverview ? 118 : 82), height: b.height - 54)
+        let graphRect = self.graphRect
 
         if points.isEmpty {
             let emptyMsg = "尚無採樣數據，設備連線後將自動繪製..." as NSString
@@ -139,8 +143,8 @@ final class ChartView: NSView {
               let endTime = points.last?.timestamp else { return }
         let totalSpan = max(60.0, endTime.timeIntervalSince(startTime))
 
-        // 繪製 X 軸整點時間刻度與垂直參考線
-        drawXAxisGridAndLabels(in: ctx, graphRect: graphRect, startTime: startTime, endTime: endTime, totalSpan: totalSpan)
+        // 繪製 X 軸整點時間刻度
+        drawXAxisLabels(in: ctx, graphRect: graphRect, startTime: startTime, endTime: endTime, totalSpan: totalSpan)
 
         if isOverview {
             drawOverviewMode(in: ctx, graphRect: graphRect, startTime: startTime, totalSpan: totalSpan)
@@ -149,11 +153,11 @@ final class ChartView: NSView {
         }
     }
 
-    // MARK: - 繪製 X 軸時間線 (基於真實時間分佈)
-    private func drawXAxisGridAndLabels(in ctx: CGContext, graphRect: NSRect, startTime: Date, endTime: Date, totalSpan: TimeInterval) {
+    // MARK: - 繪製 X 軸時間刻度 (基於真實時間分佈)
+    private func drawXAxisLabels(in ctx: CGContext, graphRect: NSRect, startTime: Date, endTime: Date, totalSpan: TimeInterval) {
         let labelAttrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .regular),
-            .foregroundColor: NSColor(white: 0.55, alpha: 1.0)
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
+            .foregroundColor: NSColor(white: 0.65, alpha: 1.0)
         ]
         let df = DateFormatter()
 
@@ -174,35 +178,25 @@ final class ChartView: NSView {
             }
         }
 
+        // 始末兩端時間標記；跨日但刻度仍是時分時，兩端補上日期
+        let edge = DateFormatter()
+        edge.dateFormat = totalSpan > 86400 && stepInterval < 86400 ? "M/d HH:mm" : df.dateFormat
+        let startStr = edge.string(from: startTime) as NSString
+        startStr.draw(at: NSPoint(x: graphRect.minX, y: 12), withAttributes: labelAttrs)
+        let endStr = edge.string(from: endTime) as NSString
+        let endLeft = graphRect.maxX - endStr.size(withAttributes: labelAttrs).width
+        endStr.draw(at: NSPoint(x: endLeft, y: 12), withAttributes: labelAttrs)
+        let startRight = graphRect.minX + startStr.size(withAttributes: labelAttrs).width
+
         while current <= endTime {
-            let ratio = CGFloat(current.timeIntervalSince(startTime) / totalSpan)
-            if ratio >= 0.12 && ratio <= 0.88 {
-                let x = graphRect.minX + ratio * graphRect.width
-
-                // 垂直虛線
-                ctx.setStrokeColor(NSColor(white: 1.0, alpha: 0.06).cgColor)
-                ctx.setLineWidth(1.0)
-                ctx.setLineDash(phase: 0, lengths: [4, 4])
-                ctx.move(to: CGPoint(x: x, y: graphRect.minY))
-                ctx.addLine(to: CGPoint(x: x, y: graphRect.maxY))
-                ctx.strokePath()
-
-                // 時間文字
-                let str = df.string(from: current) as NSString
-                let size = str.size(withAttributes: labelAttrs)
-                str.draw(at: NSPoint(x: x - size.width / 2, y: 12), withAttributes: labelAttrs)
+            let x = graphRect.minX + CGFloat(current.timeIntervalSince(startTime) / totalSpan) * graphRect.width
+            let str = df.string(from: current) as NSString
+            let half = str.size(withAttributes: labelAttrs).width / 2
+            if x - half > startRight + 12 && x + half < endLeft - 12 {  // 避免與兩端重疊
+                str.draw(at: NSPoint(x: x - half, y: 12), withAttributes: labelAttrs)
             }
             current = current.addingTimeInterval(stepInterval)
         }
-        ctx.setLineDash(phase: 0, lengths: [])
-
-        // 始末兩端時間標記
-        let startStr = df.string(from: startTime) as NSString
-        startStr.draw(at: NSPoint(x: graphRect.minX, y: 12), withAttributes: labelAttrs)
-
-        let endStr = df.string(from: endTime) as NSString
-        let endSz = endStr.size(withAttributes: labelAttrs)
-        endStr.draw(at: NSPoint(x: graphRect.maxX - endSz.width, y: 12), withAttributes: labelAttrs)
     }
 
     // MARK: - 綜合總覽模式 (雙 Y 軸：左側溫度 °C，右側百分比 % 包含濕度與電池電量)
@@ -211,66 +205,19 @@ final class ChartView: NSView {
         let hums = points.map { $0.humidity }
 
         let bats = points.map { Double($0.batteryPercent) }
-        let rawMinT = temps.min() ?? 20.0
-        let rawMaxT = temps.max() ?? 30.0
-        let minT = floor(rawMinT * 2.0) / 2.0 - 0.5
-        let maxT = ceil(rawMaxT * 2.0) / 2.0 + 0.5
-
-        let rawMinH = hums.min() ?? 40.0
-        let rawMaxH = hums.max() ?? 80.0
-        let rawMinB = bats.min() ?? 50.0
-        let rawMaxB = bats.max() ?? 100.0
-
-        let rawMinPct = min(rawMinH, rawMinB)
-        let rawMaxPct = max(rawMaxH, rawMaxB)
-
-        var minPct = max(0.0, floor(rawMinPct / 5.0) * 5.0 - 5.0)
-        var maxPct = min(100.0, ceil(rawMaxPct / 5.0) * 5.0 + 5.0)
-        if maxPct - minPct < 20.0 {
-            minPct = max(0.0, minPct - 10.0)
-            maxPct = min(100.0, maxPct + 10.0)
-        }
-
-        let tempColor = NSColor(red: 1.0, green: 0.48, blue: 0.12, alpha: 1.0) // 暖橙 (溫度)
-        let humColor = NSColor(red: 0.05, green: 0.68, blue: 1.0, alpha: 1.0)   // 湛藍 (濕度)
-        let batColor = NSColor(red: 0.10, green: 0.88, blue: 0.52, alpha: 1.0)   // 翠綠 (電池電量)
+        let tAxis = ChartSampling.niceAxis(low: temps.min() ?? 20.0, high: temps.max() ?? 30.0, minStep: 0.5)
+        let pctAxis = ChartSampling.niceAxis(low: (hums + bats).min() ?? 40.0, high: (hums + bats).max() ?? 100.0, minStep: 5, limit: 100)
+        let (minT, tempRange) = (tAxis.min, tAxis.step * 4)
+        let (minPct, pctRange) = (pctAxis.min, pctAxis.step * 4)
+        let tempColor = NSColor.metricTemperature, humColor = NSColor.metricHumidity, batColor = NSColor.metricBattery
 
         // 1. 水平參考線與雙 Y 軸刻度
-        let gridLines = 4
-        let labelAttrsT: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .bold),
-            .foregroundColor: tempColor
-        ]
-        let labelAttrsPct: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .bold),
-            .foregroundColor: NSColor(white: 0.72, alpha: 1.0)
-        ]
-
-        let pctRange = max(1.0, maxPct - minPct)
-        let tempRange = max(0.5, maxT - minT)
-
-        for i in 0...gridLines {
-            let ratio = CGFloat(i) / CGFloat(gridLines)
-            let y = graphRect.minY + ratio * graphRect.height
-
-            ctx.setStrokeColor(NSColor(white: 1.0, alpha: 0.07).cgColor)
-            ctx.setLineWidth(1.0)
-            ctx.setLineDash(phase: 0, lengths: [4, 4])
-            ctx.move(to: CGPoint(x: graphRect.minX, y: y))
-            ctx.addLine(to: CGPoint(x: graphRect.maxX, y: y))
-            ctx.strokePath()
-
-            let valT = minT + Double(ratio) * tempRange
-            let strT = String(format: "%.1f°", valT) as NSString
-            let szT = strT.size(withAttributes: labelAttrsT)
-            strT.draw(at: NSPoint(x: graphRect.minX - szT.width - 14, y: y - szT.height / 2), withAttributes: labelAttrsT)
-
-            let valPct = minPct + Double(ratio) * pctRange
-            let strPct = String(format: "%.0f%%", valPct) as NSString
-            let szPct = strPct.size(withAttributes: labelAttrsPct)
-            strPct.draw(at: NSPoint(x: graphRect.maxX + 14, y: y - szPct.height / 2), withAttributes: labelAttrsPct)
+        for i in 0...4 {
+            let y = graphRect.minY + CGFloat(i) / 4 * graphRect.height
+            drawGridLine(y: y, graphRect: graphRect, in: ctx)
+            drawAxisLabel(String(format: "%.1f°", minT + Double(i) * tAxis.step), rightAt: graphRect.minX - 12, y: y)
+            drawAxisLabel(String(format: "%.0f%%", minPct + Double(i) * pctAxis.step), leftAt: graphRect.maxX + 12, y: y)
         }
-        ctx.setLineDash(phase: 0, lengths: [])
 
         // 2. 基於真實時間計算座標點 (確保 X 嚴格單調遞增，永不折返交叉)
         var coordsT: [CGPoint] = []
@@ -293,20 +240,26 @@ final class ChartView: NSView {
         coordsH = ChartSampling.thin(coordsH)
         coordsB = ChartSampling.thin(coordsB)
 
-        // 3. 繪製底部光暈與主折線 (分層渲染：電量輕柔漸層、濕度與溫度漸層)
-        drawGradientArea(coords: coordsB, minY: graphRect.minY, color: batColor.withAlphaComponent(0.08), in: ctx)
-        drawGradientArea(coords: coordsH, minY: graphRect.minY, color: humColor.withAlphaComponent(0.12), in: ctx)
-        drawGradientArea(coords: coordsT, minY: graphRect.minY, color: tempColor.withAlphaComponent(0.14), in: ctx)
+        // 3. 主折線 (三條線疊在一起，不鋪底色才看得清楚) 與線尾的目前值
+        for (coords, color) in [(coordsB, batColor), (coordsH, humColor), (coordsT, tempColor)] {
+            drawConnectedLine(coords: coords, color: color, in: ctx)
+            if let last = coords.last { drawDot(at: last, color: color, in: ctx) }
+        }
 
-        drawConnectedLine(coords: coordsB, color: batColor, lineWidth: 2.2, in: ctx)
-        drawConnectedLine(coords: coordsH, color: humColor, lineWidth: 2.4, in: ctx)
-        drawConnectedLine(coords: coordsT, color: tempColor, lineWidth: 2.4, in: ctx)
-
-        // 4. 圖例
-        let legY = graphRect.maxY + 4
-        "● 溫度 (°C)".draw(at: NSPoint(x: graphRect.minX + 4, y: legY), withAttributes: [.font: NSFont.systemFont(ofSize: 11, weight: .bold), .foregroundColor: tempColor])
-        "● 濕度 (%)".draw(at: NSPoint(x: graphRect.minX + 90, y: legY), withAttributes: [.font: NSFont.systemFont(ofSize: 11, weight: .bold), .foregroundColor: humColor])
-        "● 電量 (%)".draw(at: NSPoint(x: graphRect.minX + 176, y: legY), withAttributes: [.font: NSFont.systemFont(ofSize: 11, weight: .bold), .foregroundColor: batColor])
+        // 4. 圖例：色點加中性文字
+        let legendAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+            .foregroundColor: NSColor(white: 0.85, alpha: 1.0)
+        ]
+        var legendX = graphRect.minX
+        for (title, color) in [("溫度 (°C)", tempColor), ("濕度 (%)", humColor), ("電量 (%)", batColor)] {
+            let size = title.size(withAttributes: legendAttrs)
+            let y = bounds.height - 12 - size.height
+            ctx.setFillColor(color.cgColor)
+            ctx.fillEllipse(in: CGRect(x: legendX, y: y + size.height / 2 - 4, width: 8, height: 8))
+            title.draw(at: NSPoint(x: legendX + 14, y: y), withAttributes: legendAttrs)
+            legendX += 14 + size.width + 18
+        }
 
         // 5. 懸停提示
         if let hPoint = hoveredPoint, hoveredPointCoord != nil {
@@ -317,9 +270,9 @@ final class ChartView: NSView {
             let yB = graphRect.minY + CGFloat((Double(hPoint.batteryPercent) - minPct) / pctRange) * graphRect.height
 
             drawCrosshair(x: x, graphRect: graphRect, in: ctx)
-            drawGlowDot(at: CGPoint(x: x, y: yB), color: batColor, in: ctx)
-            drawGlowDot(at: CGPoint(x: x, y: yH), color: humColor, in: ctx)
-            drawGlowDot(at: CGPoint(x: x, y: yT), color: tempColor, in: ctx)
+            drawDot(at: CGPoint(x: x, y: yB), color: batColor, in: ctx)
+            drawDot(at: CGPoint(x: x, y: yH), color: humColor, in: ctx)
+            drawDot(at: CGPoint(x: x, y: yT), color: tempColor, in: ctx)
 
             let df = DateFormatter()
             df.dateFormat = "M/d HH:mm"  // 範圍可能跨好幾天，一律帶日期
@@ -338,70 +291,35 @@ final class ChartView: NSView {
         switch dataType {
         case .temperature:
             values = points.map { $0.temperature }
-            mainColor = NSColor(red: 1.0, green: 0.48, blue: 0.12, alpha: 1.0)
+            mainColor = .metricTemperature
             valFormat = "%.1f°"
         case .humidity:
             values = points.map { $0.humidity }
-            mainColor = NSColor(red: 0.05, green: 0.68, blue: 1.0, alpha: 1.0)
-            valFormat = "%.0f%%"
+            mainColor = .metricHumidity
+            valFormat = "%g%%"
         case .voltage:
             values = points.map { $0.voltage }
-            mainColor = NSColor(red: 0.10, green: 0.88, blue: 0.52, alpha: 1.0)
+            mainColor = .metricBattery
             valFormat = "%.3fV"
         case .overview:
             return
         }
 
-        let rawMin = values.min() ?? 0.0
-        let rawMax = values.max() ?? 1.0
-
-        let minVal: Double
-        let maxVal: Double
-
+        let low = values.min() ?? 0.0, high = values.max() ?? 1.0
+        let axis: (min: Double, step: Double)
         switch dataType {
-        case .voltage:
-            let span = max(0.02, rawMax - rawMin)
-            let pad = span * 0.15
-            minVal = rawMin - pad
-            maxVal = rawMax + pad
-        case .temperature:
-            let span = max(0.8, rawMax - rawMin)
-            let pad = span * 0.12
-            minVal = rawMin - pad
-            maxVal = rawMax + pad
-        case .humidity:
-            let span = max(3.0, rawMax - rawMin)
-            let pad = span * 0.12
-            minVal = max(0.0, rawMin - pad)
-            maxVal = min(100.0, rawMax + pad)
-        case .overview:
-            return
+        case .voltage: axis = ChartSampling.niceAxis(low: low, high: high, minStep: 0.005)
+        case .humidity: axis = ChartSampling.niceAxis(low: low, high: high, minStep: 1, limit: 100)
+        default: axis = ChartSampling.niceAxis(low: low, high: high, minStep: 0.5)
         }
+        let minVal = axis.min, maxVal = axis.min + 4 * axis.step
 
         // 1. 水平參考線與 Y 軸標籤
-        let gridLines = 4
-        let labelAttrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold),
-            .foregroundColor: NSColor(white: 0.60, alpha: 1.0)
-        ]
-
-        for i in 0...gridLines {
-            let ratio = CGFloat(i) / CGFloat(gridLines)
-            let y = graphRect.minY + ratio * graphRect.height
-            let val = minVal + Double(ratio) * (maxVal - minVal)
-
-            ctx.setStrokeColor(NSColor(white: 1.0, alpha: 0.07).cgColor)
-            ctx.setLineWidth(1.0)
-            ctx.setLineDash(phase: 0, lengths: [4, 4])
-            ctx.move(to: CGPoint(x: graphRect.minX, y: y))
-            ctx.addLine(to: CGPoint(x: graphRect.maxX, y: y))
-            ctx.strokePath()
-
-            let str = String(format: valFormat, val) as NSString
-            let sz = str.size(withAttributes: labelAttrs)
-            str.draw(at: NSPoint(x: graphRect.minX - sz.width - 14, y: y - sz.height / 2), withAttributes: labelAttrs)
+        for i in 0...4 {
+            let y = graphRect.minY + CGFloat(i) / 4 * graphRect.height
+            drawGridLine(y: y, graphRect: graphRect, in: ctx)
+            drawAxisLabel(String(format: valFormat, minVal + Double(i) * axis.step), rightAt: graphRect.minX - 12, y: y)
         }
-        ctx.setLineDash(phase: 0, lengths: [])
 
         // 2. 基於時間計算座標
         var coords: [CGPoint] = []
@@ -415,8 +333,9 @@ final class ChartView: NSView {
         coords = ChartSampling.thin(coords)
 
         // 3. 漸層區域與主線
-        drawGradientArea(coords: coords, minY: graphRect.minY, color: mainColor.withAlphaComponent(0.25), in: ctx)
-        drawConnectedLine(coords: coords, color: mainColor, lineWidth: 2.6, in: ctx)
+        drawGradientArea(coords: coords, minY: graphRect.minY, color: mainColor, in: ctx)
+        drawConnectedLine(coords: coords, color: mainColor, in: ctx)
+        if let last = coords.last { drawDot(at: last, color: mainColor, in: ctx) }
 
         // 4. 懸停提示
         if let hPoint = hoveredPoint, let _ = hoveredPointCoord {
@@ -435,7 +354,7 @@ final class ChartView: NSView {
             let pt = CGPoint(x: x, y: y)
 
             drawCrosshair(x: x, graphRect: graphRect, in: ctx)
-            drawGlowDot(at: pt, color: mainColor, in: ctx)
+            drawDot(at: pt, color: mainColor, in: ctx)
 
             let df = DateFormatter()
             df.dateFormat = "M/d HH:mm"  // 範圍可能跨好幾天，一律帶日期
@@ -452,7 +371,24 @@ final class ChartView: NSView {
     }
 
     // MARK: - 精確折線與漸層渲染 (嚴格保證無自交或三角形黑塊 Bug)
-    private func drawConnectedLine(coords: [CGPoint], color: NSColor, lineWidth: CGFloat, in ctx: CGContext) {
+    private func drawGridLine(y: CGFloat, graphRect: NSRect, in ctx: CGContext) {
+        ctx.setStrokeColor(NSColor(white: 1.0, alpha: 0.08).cgColor)
+        ctx.setLineWidth(1.0)
+        ctx.move(to: CGPoint(x: graphRect.minX, y: y))
+        ctx.addLine(to: CGPoint(x: graphRect.maxX, y: y))
+        ctx.strokePath()
+    }
+
+    private func drawAxisLabel(_ text: String, rightAt right: CGFloat? = nil, leftAt left: CGFloat = 0, y: CGFloat) {
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
+            .foregroundColor: NSColor(white: 0.65, alpha: 1.0)
+        ]
+        let size = text.size(withAttributes: attrs)
+        text.draw(at: NSPoint(x: right.map { $0 - size.width } ?? left, y: y - size.height / 2), withAttributes: attrs)
+    }
+
+    private func drawConnectedLine(coords: [CGPoint], color: NSColor, in ctx: CGContext) {
         guard coords.count >= 2 else { return }
 
         let path = CGMutablePath()
@@ -462,9 +398,8 @@ final class ChartView: NSView {
         }
 
         ctx.saveGState()
-        ctx.setShadow(offset: .zero, blur: 5.0, color: color.withAlphaComponent(0.5).cgColor)
         ctx.setStrokeColor(color.cgColor)
-        ctx.setLineWidth(lineWidth)
+        ctx.setLineWidth(2.0)
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
         ctx.addPath(path)
@@ -488,12 +423,12 @@ final class ChartView: NSView {
         ctx.addPath(areaPath)
         ctx.clip()
 
-        let colors = [color.cgColor, NSColor(white: 0.1, alpha: 0.0).cgColor] as CFArray
+        let colors = [color.withAlphaComponent(0.22).cgColor, color.withAlphaComponent(0.0).cgColor] as CFArray  // 靠近線最濃，到底部淡出
         let colorSpace = CGColorSpaceCreateDeviceRGB()
-        if let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [1.0, 0.0]) {
+        if let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0.0, 1.0]) {
             ctx.drawLinearGradient(
                 gradient,
-                start: CGPoint(x: coords[0].x, y: minY + 180),
+                start: CGPoint(x: coords[0].x, y: coords.map(\.y).max() ?? minY),
                 end: CGPoint(x: coords[0].x, y: minY),
                 options: []
             )
@@ -504,18 +439,16 @@ final class ChartView: NSView {
     private func drawCrosshair(x: CGFloat, graphRect: NSRect, in ctx: CGContext) {
         ctx.setStrokeColor(NSColor(white: 1.0, alpha: 0.35).cgColor)
         ctx.setLineWidth(1.0)
-        ctx.setLineDash(phase: 0, lengths: [3, 3])
         ctx.move(to: CGPoint(x: x, y: graphRect.minY))
         ctx.addLine(to: CGPoint(x: x, y: graphRect.maxY))
         ctx.strokePath()
-        ctx.setLineDash(phase: 0, lengths: [])
     }
 
-    private func drawGlowDot(at point: CGPoint, color: NSColor, in ctx: CGContext) {
-        ctx.setFillColor(color.cgColor)
-        ctx.fillEllipse(in: CGRect(x: point.x - 5, y: point.y - 5, width: 10, height: 10))
-        ctx.setFillColor(NSColor.white.cgColor)
-        ctx.fillEllipse(in: CGRect(x: point.x - 2.5, y: point.y - 2.5, width: 5, height: 5))
+    private func drawDot(at point: CGPoint, color: NSColor, in ctx: CGContext) {
+        for (radius, fill) in [(CGFloat(6), NSColor.metricSurface), (4, color)] {  // 外圈用底色與線條隔開
+            ctx.setFillColor(fill.cgColor)
+            ctx.fillEllipse(in: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2))
+        }
     }
 
     private func drawHUDTooltip(text: String, at point: CGPoint, graphRect: NSRect, in ctx: CGContext) {
@@ -538,13 +471,13 @@ final class ChartView: NSView {
         ctx.saveGState()
         ctx.setShadow(offset: CGSize(width: 0, height: -2), blur: 8, color: NSColor.black.withAlphaComponent(0.6).cgColor)
         let path = NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7)
-        NSColor(red: 0.12, green: 0.14, blue: 0.18, alpha: 0.95).setFill()
+        NSColor(white: 0.22, alpha: 0.97).setFill()
         path.fill()
         NSColor(white: 1.0, alpha: 0.20).setStroke()
         path.lineWidth = 1.0
         path.stroke()
         ctx.restoreGState()
 
-        nsText.draw(at: NSPoint(x: x + 10, y: y + 5), withAttributes: attrs)
+        nsText.draw(at: NSPoint(x: x + 14, y: y + (bubbleH - sz.height) / 2), withAttributes: attrs)
     }
 }

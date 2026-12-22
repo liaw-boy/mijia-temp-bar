@@ -430,6 +430,18 @@ do {
     check(thinned.count <= 4 * 101, "每欄最多 4 點")
 }
 
+do {
+    let cases: [(Double, Double, Double, Double?, Double, Double)] = [  // low, high, minStep, limit, 最小值, 間距
+        (21, 27, 0.5, nil, 20, 2), (24, 24, 0.5, nil, 24, 0.5), (-3.2, 1.1, 0.5, nil, -4, 2),
+        (46, 80, 5, 100, 40, 10), (0, 100, 5, 100, 0, 25), (98, 100, 5, 100, 80, 5), (2.89, 2.91, 0.005, nil, 2.89, 0.005)
+    ]
+    for (low, high, minStep, limit, start, step) in cases {
+        let axis = ChartSampling.niceAxis(low: low, high: high, minStep: minStep, limit: limit)
+        check(abs(axis.min - start) < 1e-9 && abs(axis.step - step) < 1e-9, "刻度 \(low)~\(high)")
+        check(axis.min <= low + 1e-6 && axis.min + 4 * axis.step >= high - 1e-6, "刻度涵蓋資料 \(low)~\(high)")
+    }
+}
+
 try? FileManager.default.removeItem(at: testRoot)
 print("通過 \(passed) 項，失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

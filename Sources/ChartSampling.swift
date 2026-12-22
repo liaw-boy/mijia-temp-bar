@@ -18,4 +18,19 @@ enum ChartSampling {
         }
         return result
     }
+
+    /// 回傳 (最小值, 刻度間距)：固定 4 格，刻度都是好讀的數字且涵蓋 low~high；limit 是上限 (百分比用 100，下限為 0)
+    static func niceAxis(low: Double, high: Double, minStep: Double, limit: Double? = nil) -> (min: Double, step: Double) {
+        var exponent = floor(log10(minStep))
+        while true {
+            for base in [1.0, 2.0, 2.5, 5.0] {
+                let step = base * pow(10, exponent)
+                if step < minStep * 0.999 { continue }
+                var start = floor(low / step + 1e-6) * step
+                if let limit { start = max(0, min(start, limit - 4 * step)) }
+                if start + 4 * step >= high - step * 1e-6 { return (start, step) }
+            }
+            exponent += 1
+        }
+    }
 }

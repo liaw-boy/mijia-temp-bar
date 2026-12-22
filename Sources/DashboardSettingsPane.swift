@@ -50,9 +50,11 @@ extension DashboardWindowController {
             b.frame.size = NSSize(width: width, height: 24)
             return b
         }
-        func checkbox(_ action: Selector?) -> NSButton {
-            let c = NSButton(checkboxWithTitle: "", target: action == nil ? nil : self, action: action)
-            c.frame.size = NSSize(width: 18, height: 18)
+        func checkbox(_ action: Selector?) -> NSSwitch {
+            let c = NSSwitch()
+            c.target = action == nil ? nil : self
+            c.action = action
+            c.sizeToFit()
             return c
         }
         func popUp(_ width: CGFloat) -> NSPopUpButton {
@@ -65,7 +67,7 @@ extension DashboardWindowController {
 
         // 1. 更新與省電
         var card = beginSection("更新與省電", at: &cursor)
-        intervalPopUp = popUp(200)
+        intervalPopUp = popUp(160)
         let intervalPresets: [(String, Double)] = [
             ("30 秒", 30.0), ("1 分鐘", 60.0), ("3 分鐘", 180.0), ("5 分鐘 (預設)", 300.0),
             ("10 分鐘", 600.0), ("15 分鐘", 900.0), ("30 分鐘", 1800.0), ("1 小時", 3600.0),
@@ -84,7 +86,7 @@ extension DashboardWindowController {
         customIntervalField.action = #selector(handleCustomIntervalEntered)
         addRow(to: card, title: "更新間隔", caption: "間隔越長越省電；自訂請輸入分鐘後按 Enter。",
                controls: [intervalPopUp, customIntervalField])
-        let retention = popUp(200)
+        let retention = popUp(96)
         for days in DeviceHistory.retentionOptions {
             let item = NSMenuItem(title: days == 365 ? "1 年" : "\(days) 天", action: nil, keyEquivalent: "")
             item.representedObject = days
@@ -235,8 +237,9 @@ extension DashboardWindowController {
         let inset: CGFloat = 16
         let y = card.nextY
         if card.nextY > 4 {
-            let sep = NSBox(frame: NSRect(x: inset, y: y, width: settingsWidth - inset * 2, height: 1))
-            sep.boxType = .separator
+            let sep = NSView(frame: NSRect(x: inset, y: y, width: settingsWidth - inset * 2, height: 1))
+            sep.wantsLayer = true
+            sep.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.08).cgColor
             card.addSubview(sep)
         }
 
@@ -265,6 +268,7 @@ extension DashboardWindowController {
             let w = c.frame.width
             right -= w
             c.frame.origin = NSPoint(x: right, y: y + (rowH - c.frame.height) / 2)
+            if c is NSSwitch { c.setAccessibilityLabel(title) }
             card.addSubview(c)
             right -= 8
         }

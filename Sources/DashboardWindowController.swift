@@ -34,6 +34,9 @@ final class DashboardWindowController: NSWindowController {
     var humSubLabel: NSTextField!
     var batValueLabel: NSTextField!
     var batSubLabel: NSTextField!
+    var tempTrack: MetricTrackView!
+    var humTrack: MetricTrackView!
+    var batTrack: MetricTrackView!
 
     var chartSegmentedControl: NSSegmentedControl!
     var chartView: ChartView!
@@ -43,16 +46,16 @@ final class DashboardWindowController: NSWindowController {
 
     // === 設定頁面元件 ===
     // 1. 網路與在席感應
-    var wifiCheckbox: NSButton!
+    var wifiCheckbox: NSSwitch!
     var wifiSSIDTextField: NSTextField!
-    var wifiBindGatewayCheckbox: NSButton!
+    var wifiBindGatewayCheckbox: NSSwitch!
     var wifiGatewayInfoLabel: NSTextField!
     var wifiHintLabel: NSTextField!
     var updateStatusLabel: NSTextField!
     var updateButton: NSButton!
-    var autoUpdateCheckbox: NSButton!
+    var autoUpdateCheckbox: NSSwitch!
     var availableUpdateURL: URL?
-    var geofenceCheckbox: NSButton!
+    var geofenceCheckbox: NSSwitch!
     var geofenceRadiusPopUp: NSPopUpButton!
     var presenceStatusBadge: NSTextField!
 
@@ -63,16 +66,16 @@ final class DashboardWindowController: NSWindowController {
 
     // 3. 外觀與通知
     var stylePopUp: NSPopUpButton!
-    var hideWhenDisconnectedCheckbox: NSButton!
-    var lowBatteryCheckbox: NSButton!
-    var humidityAlertCheckbox: NSButton!
+    var hideWhenDisconnectedCheckbox: NSSwitch!
+    var lowBatteryCheckbox: NSSwitch!
+    var humidityAlertCheckbox: NSSwitch!
     var humidityHighField: NSTextField!
     var humidityLowField: NSTextField!
 
     // 4. 裝置與登入時自動啟動 (設定分頁)
     var deviceCard: SettingsSection?
     var deviceRowIDs: [String] = []   // 裝置列按鈕的 tag 對應的裝置
-    var launchAtLoginCheckbox: NSButton!
+    var launchAtLoginCheckbox: NSSwitch!
     var launchAtLoginCaption: NSTextField?
 
     let settingsWidth: CGFloat = 692
@@ -199,34 +202,34 @@ final class DashboardWindowController: NSWindowController {
         let cardY: CGFloat = 425
 
         // 卡片 1：溫度
-        let (card1, tVal, tSub) = makeMetricCard(
+        let (card1, tVal, tSub, tTrack) = makeMetricCard(
             x: 0, y: cardY, w: cardW, h: cardH,
-            category: "溫度",
-            accentColor: NSColor(red: 1.0, green: 0.48, blue: 0.12, alpha: 1.0)
+            category: "溫度"
         )
         dashboardContainerView.addSubview(card1)
         tempValueLabel = tVal
         tempSubLabel = tSub
+        tempTrack = tTrack
 
         // 卡片 2：濕度
-        let (card2, hVal, hSub) = makeMetricCard(
+        let (card2, hVal, hSub, hTrack) = makeMetricCard(
             x: 242, y: cardY, w: cardW, h: cardH,
-            category: "相對濕度",
-            accentColor: NSColor(red: 0.05, green: 0.68, blue: 1.0, alpha: 1.0)
+            category: "相對濕度"
         )
         dashboardContainerView.addSubview(card2)
         humValueLabel = hVal
         humSubLabel = hSub
+        humTrack = hTrack
 
         // 卡片 3：電池電量
-        let (card3, bVal, bSub) = makeMetricCard(
+        let (card3, bVal, bSub, bTrack) = makeMetricCard(
             x: 484, y: cardY, w: cardW, h: cardH,
-            category: "電池狀態",
-            accentColor: NSColor(red: 0.10, green: 0.88, blue: 0.52, alpha: 1.0)
+            category: "電池狀態"
         )
         dashboardContainerView.addSubview(card3)
         batValueLabel = bVal
         batSubLabel = bSub
+        batTrack = bTrack
 
         // 2. 圖表操作列 (Y: 382)
         let chartHeaderY: CGFloat = 382
@@ -276,9 +279,8 @@ final class DashboardWindowController: NSWindowController {
 
     private func makeMetricCard(
         x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat,
-        category: String,
-        accentColor: NSColor
-    ) -> (NSView, NSTextField, NSTextField) {
+        category: String
+    ) -> (NSView, NSTextField, NSTextField, MetricTrackView) {
         let card = NSView(frame: NSRect(x: x, y: y, width: w, height: h))
         card.wantsLayer = true
         card.layer?.cornerRadius = 12
@@ -287,24 +289,38 @@ final class DashboardWindowController: NSWindowController {
         card.layer?.borderColor = NSColor(white: 1.0, alpha: 0.08).cgColor
 
         let headerLabel = NSTextField(labelWithString: category)
-        headerLabel.frame = NSRect(x: 14, y: h - 25, width: w - 28, height: 16)
+        headerLabel.frame = NSRect(x: 14, y: h - 24, width: w - 28, height: 16)
         headerLabel.font = NSFont.systemFont(ofSize: 12, weight: .medium)
         headerLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
         card.addSubview(headerLabel)
 
         let valLabel = NSTextField(labelWithString: "--")
-        valLabel.frame = NSRect(x: 12, y: 30, width: w - 24, height: 38)
-        valLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 32, weight: .bold)
-        valLabel.textColor = accentColor
+        valLabel.frame = NSRect(x: 12, y: 35, width: w - 24, height: 38)
+        valLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 30, weight: .semibold)
+        valLabel.textColor = .white
         card.addSubview(valLabel)
 
+        let track = MetricTrackView(frame: NSRect(x: 10, y: 26, width: w - 20, height: 12))  // 軌道內縮後與文字左緣對齊
+        card.addSubview(track)
+
         let subLabel = NSTextField(labelWithString: "載入中...")
-        subLabel.frame = NSRect(x: 14, y: 10, width: w - 28, height: 16)
+        subLabel.frame = NSRect(x: 14, y: 8, width: w - 28, height: 16)
         subLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
         subLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
         card.addSubview(subLabel)
 
-        return (card, valLabel, subLabel)
+        return (card, valLabel, subLabel, track)
+    }
+
+    /// 大數字配小一號的單位
+    private func setValue(_ label: NSTextField, _ number: String, unit: String, color: NSColor = .white) {
+        let text = NSMutableAttributedString(string: number, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 30, weight: .semibold), .foregroundColor: color
+        ])
+        text.append(NSAttributedString(string: " " + unit, attributes: [
+            .font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor(white: 0.70, alpha: 1.0)
+        ]))
+        label.attributedStringValue = text
     }
 
     // MARK: - 分頁切換 (Tab Navigation)
@@ -436,9 +452,13 @@ final class DashboardWindowController: NSWindowController {
     }
 
     private func showEmpty() {
-        for label in [tempValueLabel, humValueLabel, batValueLabel] { label?.stringValue = "--" }
+        for label in [tempValueLabel, humValueLabel, batValueLabel] {
+            label?.stringValue = "--"
+            label?.textColor = .white
+        }
         for label in [tempSubLabel, humSubLabel, batSubLabel] { label?.stringValue = "尚無數據" }
         batSubLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
+        for track in [tempTrack, humTrack, batTrack] { track?.show(color: .white, band: nil) }
         deviceView.temperature = nil
         deviceView.humidity = nil
         deviceView.batteryPercent = nil
@@ -446,21 +466,27 @@ final class DashboardWindowController: NSWindowController {
     }
 
     private func showReading(_ r: SensorReading) {
-        tempValueLabel.stringValue = String(format: "%.1f°C", r.temperature)
+        setValue(tempValueLabel, String(format: "%.1f", r.temperature), unit: "°C")
         if let range = selectedHistory?.todayTemperatureRange() {
             tempSubLabel.stringValue = String(format: "今日 %.1f° ~ %.1f°", range.min, range.max)
+            let span = range.max - range.min
+            tempTrack.show(color: .metricTemperature, band: 0...1, marker: span > 0 ? (r.temperature - range.min) / span : 0.5)
         } else {
             tempSubLabel.stringValue = "今日尚無紀錄"
+            tempTrack.show(color: .metricTemperature, band: nil)
         }
 
-        humValueLabel.stringValue = String(format: "%.0f%%", r.humidity)
+        setValue(humValueLabel, String(format: "%.0f", r.humidity), unit: "%")
         let comfort = (r.humidity >= 40 && r.humidity <= 65) ? "舒適" : (r.humidity > 65 ? "偏濕" : "偏乾")
         humSubLabel.stringValue = comfort
+        humTrack.show(color: .metricHumidity, band: 0.40...0.65, marker: r.humidity / 100)  // 亮段是舒適範圍
 
-        batValueLabel.stringValue = String(format: "%d%%", r.batteryPercent)
-        if LowBatteryPolicy.isLow(percent: r.batteryPercent, voltage: r.voltage) {
+        let low = LowBatteryPolicy.isLow(percent: r.batteryPercent, voltage: r.voltage)
+        setValue(batValueLabel, "\(r.batteryPercent)", unit: "%", color: low ? .metricWarning : .white)
+        batTrack.show(color: low ? .metricWarning : .metricBattery, band: 0...max(0, Double(r.batteryPercent) / 100))
+        if low {
             batSubLabel.stringValue = String(format: "%.3f V · 電量過低，請更換電池", r.voltage)
-            batSubLabel.textColor = NSColor(red: 1.0, green: 0.38, blue: 0.38, alpha: 1.0)
+            batSubLabel.textColor = .metricWarning
         } else {
             batSubLabel.stringValue = String(format: "%.3f V · 正常", r.voltage)
             batSubLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
