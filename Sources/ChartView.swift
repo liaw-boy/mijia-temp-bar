@@ -453,7 +453,7 @@ final class ChartView: NSView {
 
     private func drawHUDTooltip(text: String, at point: CGPoint, graphRect: NSRect, in ctx: CGContext) {
         let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .bold),
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .semibold),
             .foregroundColor: NSColor.white
         ]
         let nsText = text as NSString

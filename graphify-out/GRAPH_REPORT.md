@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `736b03e8`
+- Built from commit: `f2e9247c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -39,25 +39,25 @@
 - StatusBarController
 - HistoryManager
 - settings.py
-- Candidate
-- icons.py
 - history.py
+- icons.py
 - .run
+- String
 - Device
 - mijiaLog
 - test_options_and_device.py
 - PollEngineTests
-- Foundation
-- bluetooth.py
+- DeviceRecord
+- discovery.py
 - LoginItemManager
 - test
 - SettingsSection
 - notifications.py
-- device_history.py
-- test_parsers.py
-- DeviceRecord
-- DeviceNameError
+- unittest
 - .payload
+- PlanTests
+- Candidate
+- make_layout
 - AdvertisementParser
 - PollEngine
 - AppKit
@@ -74,18 +74,20 @@
 - BluetoothManager
 - test_migration.py
 - logger.py
-- make_layout
+- Foundation
+- MemoryStore
 - scheduler.py
 - DiscoveryDialog
-- MemoryStore
-- DevicesSection
-- .peripheral
-- BluetoothManagerDelegate
 - DiscoverySession
+- DevicesSection
+- DeviceNameError
+- .peripheral
+- parse_stock_gatt
+- BluetoothManagerDelegate
+- .__init__
 - .copyWithoutOverwrite
 - ._ask_main
 - _HeaderTitles
-- .__init__
 - updates
 - parse_bthome
 - ChartDataType
@@ -94,8 +96,6 @@
 - bundle.sh
 - uninstall.sh
 - test_mac.sh
-- PlanTests
-- DeviceStore
 - DeviceStore
 - AppDelegate
 - .centralManager
@@ -213,21 +213,21 @@ Nodes (12): compact(), flush(), fill(), HourlyRecord, real_end(), HistoryManager
 Cohesion: 0.13
 Nodes (7): _exec_quote(), is_enabled(), launch_command(), set_enabled(), copy_without_overwrite(), _exclusive_copy(), CopyWithoutOverwriteTests
 
-### Community 23 - "Candidate"
-Cohesion: 0.35
-Nodes (6): Candidate, candidate_label(), merge_candidate(), Measurement, LabelTests, MergeTests
+### Community 23 - "history.py"
+Cohesion: 0.16
+Nodes (5): atomic_write_text(), _runtime_dir(), Settings, xdg_dir(), write_status_json()
 
 ### Community 24 - "icons.py"
 Cohesion: 0.22
 Nodes (12): digit_center(), format_hum(), format_temp(), _measure_context(), _panel_surface(), render_app_icon(), render_stacked(), render_stats_badge() (+4 more)
 
-### Community 25 - "history.py"
-Cohesion: 0.16
-Nodes (5): atomic_write_text(), _runtime_dir(), Settings, xdg_dir(), write_status_json()
-
-### Community 26 - ".run"
+### Community 25 - ".run"
 Cohesion: 0.25
 Nodes (3): KeyValueStore, Migration, Plan
+
+### Community 26 - "String"
+Cohesion: 0.26
+Nodes (3): DeviceStore, .orderedIDs, .primary
 
 ### Community 27 - "Device"
 Cohesion: 0.14
@@ -245,11 +245,11 @@ Nodes (13): _build_widget(), _digit(), __init__(), _on_draw(), _rounded(), _segm
 Cohesion: 0.13
 Nodes (3): PollEngineTests, read(), quick_retry()
 
-### Community 31 - "Foundation"
+### Community 31 - "DeviceRecord"
 Cohesion: 0.20
-Nodes (3): CoreGraphics, Foundation, renderIcon()
+Nodes (9): DeviceKeys, DeviceKind, broadcast, stock, .title, DeviceList, DeviceRecord, .dictionary (+1 more)
 
-### Community 32 - "bluetooth.py"
+### Community 32 - "discovery.py"
 Cohesion: 0.22
 Nodes (4): broadcast_measurement(), is_stock_name(), make_candidate(), ClassifyTests
 
@@ -265,17 +265,21 @@ Nodes (20): run, jobs, test, name, permissions, contents, branches, working-dire
 Cohesion: 0.16
 Nodes (8): file_id(), check_humidity(), check_reading(), humidity_enabled(), humidity_thresholds(), is_enabled(), _low_battery_times(), IdTests
 
-### Community 37 - "device_history.py"
+### Community 37 - "unittest"
 Cohesion: 0.13
 Nodes (6): on_record(), parse_count(), parse_device_time(), parse_record(), record_index(), ParseTests
 
-### Community 39 - "DeviceRecord"
-Cohesion: 0.20
-Nodes (9): DeviceKeys, DeviceKind, broadcast, stock, .title, DeviceList, DeviceRecord, .dictionary (+1 more)
+### Community 39 - "PlanTests"
+Cohesion: 0.19
+Nodes (4): chunk_end(), gap_start(), start_index(), PlanTests
 
-### Community 40 - "DeviceNameError"
-Cohesion: 0.33
-Nodes (4): DeviceNameError, blank, .errorDescription, tooLong
+### Community 40 - "Candidate"
+Cohesion: 0.35
+Nodes (6): Candidate, candidate_label(), merge_candidate(), Measurement, LabelTests, MergeTests
+
+### Community 41 - "make_layout"
+Cohesion: 0.28
+Nodes (6): draw_label(), _text(), layout_size(), make_layout(), show_layout(), ui_font_family()
 
 ### Community 44 - "AppKit"
 Cohesion: 0.12
@@ -309,17 +313,21 @@ Nodes (5): BluetoothManager, Discovery, ScanReason, discovery, rediscover
 Cohesion: 0.29
 Nodes (3): MigrationPlan, plan_migration(), PlanMigrationTests
 
-### Community 59 - "make_layout"
-Cohesion: 0.28
-Nodes (6): draw_label(), _text(), layout_size(), make_layout(), show_layout(), ui_font_family()
+### Community 59 - "Foundation"
+Cohesion: 0.20
+Nodes (3): CoreGraphics, Foundation, renderIcon()
+
+### Community 60 - "MemoryStore"
+Cohesion: 0.42
+Nodes (3): AppPaths, MemoryStore, mijiaLog()
 
 ### Community 61 - "scheduler.py"
 Cohesion: 0.13
 Nodes (7): AdapterUnavailable, due_after_interval_change(), is_stale(), pick_next_due(), _Runtime, PickNextDueTests, PolicyTests
 
-### Community 64 - "MemoryStore"
-Cohesion: 0.42
-Nodes (3): AppPaths, MemoryStore, mijiaLog()
+### Community 66 - "DeviceNameError"
+Cohesion: 0.33
+Nodes (4): DeviceNameError, blank, .errorDescription, tooLong
 
 ### Community 69 - "BluetoothManagerDelegate"
 Cohesion: 0.20
@@ -333,17 +341,9 @@ Nodes (7): interval, updates, directory, open-pull-requests-limit, package-ecosy
 Cohesion: 0.40
 Nodes (4): Build & Verify, Conventions, Layout, MijiaTempBar
 
-### Community 100 - "PlanTests"
-Cohesion: 0.19
-Nodes (4): chunk_end(), gap_start(), start_index(), PlanTests
-
 ### Community 101 - "DeviceStore"
 Cohesion: 0.14
 Nodes (3): DeviceStore, history_path_for(), DeviceStoreOperationTests
-
-### Community 102 - "DeviceStore"
-Cohesion: 0.26
-Nodes (3): DeviceStore, .orderedIDs, .primary
 
 ### Community 107 - "Switch"
 Cohesion: 0.22
@@ -365,7 +365,7 @@ Nodes (5): Phase, connected, connecting, history, locating
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `StatusBarController` connect `StatusBarController` to `DashboardWindowController`, `LocationGatekeeper`, `AppDelegate`, `DeviceSearchWindowController`, `DeviceRecord`, `.centralManager`, `DeviceState`, `AppKit`, `.payload`, `DeviceCoordinator`?**
+- **Why does `StatusBarController` connect `StatusBarController` to `DashboardWindowController`, `LocationGatekeeper`, `AppDelegate`, `DeviceSearchWindowController`, `.payload`, `.centralManager`, `DeviceState`, `AppKit`, `DeviceCoordinator`, `DeviceRecord`?**
   _High betweenness centrality (0.059) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `Device` (e.g. with `BluetoothManager` and `detail_lines()`) actually correct?**
   _`Device` has 13 INFERRED edges - model-reasoned connections that need verification._

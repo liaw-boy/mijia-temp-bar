@@ -143,7 +143,7 @@ final class DashboardWindowController: NSWindowController {
 
         // 裝置切換 (取代原本固定的標題) 與型號標章
         devicePopUp = NSPopUpButton(frame: NSRect(x: 54, y: 22, width: 180, height: 24), pullsDown: false)
-        devicePopUp.font = NSFont.systemFont(ofSize: 13, weight: .bold)
+        devicePopUp.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
         devicePopUp.target = self
         devicePopUp.action = #selector(handleDeviceSelected)
         devicePopUp.toolTip = "選擇要查看的裝置"
@@ -235,7 +235,7 @@ final class DashboardWindowController: NSWindowController {
         let chartHeaderY: CGFloat = 382
         let chartLabel = NSTextField(labelWithString: "歷史趨勢")
         chartLabel.frame = NSRect(x: 2, y: chartHeaderY - 3, width: 110, height: 22)
-        chartLabel.font = NSFont.systemFont(ofSize: 13.5, weight: .bold)
+        chartLabel.font = NSFont.systemFont(ofSize: 13.5, weight: .semibold)
         dashboardContainerView.addSubview(chartLabel)
 
         chartSegmentedControl = NSSegmentedControl(
