@@ -44,6 +44,9 @@ do {
     var pvvx = Data(mac.reversed()); pvvx.append(hex("000a" + "0014" + "860b" + "57" + "0105"))  // 25.60°C 51.20%
     let p = AdvertisementParser.parseEnvironmental(pvvx)!
     check(p.temperature == 25.6 && p.humidity == 51.2 && p.mode == AdvertisementParser.modePVVX, "pvvx 不被誤判為 ATC")
+    atc[9] = 0xFF; pvvx[12] = 0xFF  // 廣播可偽造：電量不超過 100%
+    check(AdvertisementParser.parseEnvironmental(atc)?.batteryPercent == 100, "ATC1441 電量上限 100")
+    check(AdvertisementParser.parseEnvironmental(pvvx)?.batteryPercent == 100, "pvvx 電量上限 100")
     check(AdvertisementParser.parseEnvironmental(Data(repeating: 0xff, count: 13)) == nil, "廣播亂碼")
 
     let bt = AdvertisementParser.parseBTHome(hex("40" + "0001" + "015a" + "022909" + "03d711" + "0c860b"))!

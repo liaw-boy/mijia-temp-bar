@@ -52,7 +52,7 @@ enum AdvertisementParser {
         let hum = Double(b[8])
         let volt = b.count >= 12 ? Double(uint16BE(b, 10)) / 1000.0 : 3.0
         guard isPlausible(temp, hum) else { return nil }
-        return Measurement(temperature: temp, humidity: hum, batteryPercent: Int(b[9]), voltage: volt, mode: modeATC)
+        return Measurement(temperature: temp, humidity: hum, batteryPercent: min(100, Int(b[9])), voltage: volt, mode: modeATC)
     }
 
     /// pvvx 自訂格式 (little-endian)：MAC[6] 溫度 int16 (0.01°C) 濕度 uint16 (0.01%) 電壓 uint16 (mV) 電量 uint8
@@ -62,7 +62,7 @@ enum AdvertisementParser {
         let hum = Double(uint16LE(b, 8)) / 100.0
         let volt = Double(uint16LE(b, 10)) / 1000.0
         guard isPlausible(temp, hum) else { return nil }
-        return Measurement(temperature: temp, humidity: hum, batteryPercent: Int(b[12]), voltage: volt, mode: modePVVX)
+        return Measurement(temperature: temp, humidity: hum, batteryPercent: min(100, Int(b[12])), voltage: volt, mode: modePVVX)
     }
 
     // BTHome v2 物件 ID -> 資料長度；遇到未知物件無法得知長度，停止解析
