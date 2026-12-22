@@ -59,7 +59,7 @@ def _parse_atc1441(data: bytes) -> Optional[Measurement]:
         return None
     temp = int.from_bytes(data[6:8], "big", signed=True) / 10.0
     hum = float(data[8])
-    bat = int(data[9])
+    bat = min(100, data[9])
     volt = int.from_bytes(data[10:12], "big") / 1000.0 if len(data) >= 12 else 3.0
     if not _is_plausible(temp, hum):
         return None
@@ -73,7 +73,7 @@ def _parse_pvvx(data: bytes) -> Optional[Measurement]:
     temp = int.from_bytes(data[6:8], "little", signed=True) / 100.0
     hum = int.from_bytes(data[8:10], "little") / 100.0
     volt = int.from_bytes(data[10:12], "little") / 1000.0
-    bat = int(data[12])
+    bat = min(100, data[12])
     if not _is_plausible(temp, hum):
         return None
     return Measurement(temp, hum, bat, volt, MODE_PVVX)
@@ -138,12 +138,13 @@ def parse_bthome(data: bytes) -> Optional[Measurement]:
             volt = int.from_bytes(value, "little") * 0.001
         index += 1 + size
 
-    if temp is None or hum is None:
+    # 廣播沒有驗證，任何人都能偽造：範圍與 macOS 版一致
+    if temp is None or hum is None or not (-40.0 <= temp <= 85.0 and 0.0 <= hum <= 100.0):
         return None
     return Measurement(
         round(temp, 2),
         round(hum, 2),
-        bat if bat is not None else 100,
-        round(volt, 3) if volt is not None else 3.0,
+        min(100, bat) if bat is not None else 100,
+        round(volt, 3) if volt is not None and 1.8 <= volt <= 3.7 else 3.0,
         MODE_BTHOME,
     )

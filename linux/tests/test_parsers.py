@@ -99,6 +99,12 @@ class BTHomeTests(unittest.TestCase):
     def test_missing_humidity(self):
         self.assertIsNone(parse_bthome(bytes.fromhex("40" "015a" "022909")))
 
+    def test_implausible_values_are_rejected_or_clamped(self):
+        self.assertIsNone(parse_bthome(bytes.fromhex("40" "02ff7f" "03d711")))  # 327.67 °C
+        self.assertIsNone(parse_bthome(bytes.fromhex("40" "022909" "03ffff")))  # 655.35 %
+        m = parse_bthome(bytes.fromhex("40" "01ff" "022909" "03d711" "0cffff"))
+        self.assertEqual((m.battery_percent, m.voltage), (100, 3.0))
+
 
 if __name__ == "__main__":
     unittest.main()
