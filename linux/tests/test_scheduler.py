@@ -127,13 +127,13 @@ class PollEngineTests(unittest.IsolatedAsyncioTestCase):
             self.reads.append(device_id)
             raise AdapterUnavailable("電腦藍牙已關閉", None)
 
-        engine = PollEngine(read, self.recorder, retry=quick_retry, adapter_retry=0.3, max_wait=0.05)
+        engine = PollEngine(read, self.recorder, retry=quick_retry, adapter_retry=10.0, max_wait=0.05)
         engine.set_devices([A, B])
         task = asyncio.create_task(engine.run())
         await asyncio.sleep(0.15)
         task.cancel()
         self.assertEqual(self.reads, [A])
-        self.assertEqual(self.recorder.adapter, [0.3])
+        self.assertEqual(self.recorder.adapter, [10.0])
         self.assertEqual(self.recorder.failures, [])
         self.assertEqual(engine.failures(A), 0)
 
