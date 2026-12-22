@@ -39,6 +39,7 @@ CSS = b"""
 .mijia-dashboard { background-color: #15171c; border: 1px solid rgba(255, 255, 255, 0.14); }
 .mijia-dashboard .header-title { font-size: 15px; font-weight: bold; }
 .mijia-dashboard .model-badge { font-family: monospace; font-size: 10px; font-weight: 600; color: rgb(89, 191, 255); }
+.mijia-dashboard stackswitcher > button { min-width: 64px; }
 .mijia-dashboard .status-dot { font-size: 11px; font-weight: 500; }
 .mijia-dashboard .last-update { font-size: 11px; color: rgb(140, 140, 140); }
 .mijia-dashboard .metric-card { border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.08); background-color: rgba(255, 255, 255, 0.05); }
@@ -85,10 +86,21 @@ def _pixbuf_from_surface(surface) -> GdkPixbuf.Pixbuf:
     return Gdk.pixbuf_get_from_surface(surface, 0, 0, surface.get_width(), surface.get_height())
 
 
-PANEL_WIDTH = 660
+PANEL_WIDTH = 700
+HEADER_TITLES_WIDTH = 168  # 標頭左欄固定寬度
 ROW_HEIGHT = 52          # 設定列固定高度
 ROW_INSET = 16           # 設定列左右內距 (標題、說明、區塊標題共用同一條左邊界)
 STATUS_COLORS = {True: "#40e080", None: "#59bfff", False: "#ffa633"}  # 可連線 / 尚未確認 / 連不到
+
+
+class _HeaderTitles(Gtk.Box):
+    """固定寬度的左欄：名稱與狀態再長也不會撐寬面板或把中央分頁推離中間。"""
+
+    def do_get_preferred_width(self):
+        return HEADER_TITLES_WIDTH, HEADER_TITLES_WIDTH
+
+    def do_get_preferred_width_for_height(self, _height):  # 水平 Box 配置寬度時問的是這個
+        return self.do_get_preferred_width()
 
 
 class DashboardWindow(Gtk.Window):
@@ -187,13 +199,15 @@ class DashboardWindow(Gtk.Window):
         self.device_view.set_valign(Gtk.Align.CENTER)
         header.pack_start(self.device_view, False, False, 0)
 
-        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        titles = _HeaderTitles(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         titles.set_valign(Gtk.Align.CENTER)
-        title_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.device_combo = Gtk.ComboBoxText()
         self.device_combo.set_tooltip_text("選擇要查看的裝置")
         self.device_combo.connect("changed", self._handle_device_changed)
-        title_row.pack_start(self.device_combo, False, False, 0)
+        for cell in self.device_combo.get_cells():
+            cell.set_property("ellipsize", Pango.EllipsizeMode.END)
+        self.device_combo.set_property("popup-fixed-width", False)  # 展開的選單仍顯示完整名稱
+        titles.pack_start(self.device_combo, False, False, 0)
         # 下拉選單只決定儀表板看哪一台；按這個按鈕才改狀態列顯示的主裝置 (只有一台時隱藏)
         self.primary_button = Gtk.Button(label="顯示在狀態列")
         self.primary_button.set_no_show_all(True)  # 沒有裝置或只有一台時保持隱藏 (show_all 不會把它打開)
@@ -201,13 +215,11 @@ class DashboardWindow(Gtk.Window):
         self.primary_button.set_tooltip_text("狀態列的溫濕度顯示這一台")
         self.primary_button.set_valign(Gtk.Align.CENTER)
         self.primary_button.connect("clicked", lambda _b: self._make_selected_primary())
-        title_row.pack_start(self.primary_button, False, False, 0)
-        # 型號標章的位置讓給按鈕 (連線模式在系統匣選單的「管理裝置」裡看得到)
+        header.pack_end(self.primary_button, False, False, 0)
+        # 型號標章不顯示 (連線模式在系統匣選單的「管理裝置」裡看得到)
         self.model_badge = _label("LYWSD03MMC", "model-badge")
-        titles.pack_start(title_row, False, False, 0)
         self.status_label = _label("● 搜尋中", "status-dot")
         self.status_label.set_ellipsize(Pango.EllipsizeMode.END)
-        self.status_label.set_max_width_chars(28)
         titles.pack_start(self.status_label, False, False, 0)
         header.pack_start(titles, False, False, 0)
 
@@ -221,7 +233,7 @@ class DashboardWindow(Gtk.Window):
         """依目前選的裝置與藍牙狀態更新標頭的連線狀態 (顏色依可否連線)。"""
         c = self.controller
         if self.selected_id is None:
-            text, reachable = "尚未加入裝置，請到「設定」搜尋新裝置", None
+            text, reachable = "請到「設定」搜尋新裝置", None
         elif c.adapter_status:
             text, reachable = c.adapter_status, False
             if c.adapter_hint:

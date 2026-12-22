@@ -163,6 +163,7 @@ final class DashboardWindowController: NSWindowController {
 
         statusDotLabel = NSTextField(labelWithString: "● 連線正常 (省電輪詢模式)")
         statusDotLabel.frame = NSRect(x: 58, y: 5, width: 190, height: 16)
+        statusDotLabel.lineBreakMode = .byTruncatingTail  // 完整文字在 tooltip
         statusDotLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
         statusDotLabel.textColor = NSColor(red: 0.25, green: 0.88, blue: 0.50, alpha: 1.0)
         headerBar.addSubview(statusDotLabel)
@@ -230,7 +231,7 @@ final class DashboardWindowController: NSWindowController {
         // 2. 圖表操作列 (Y: 382)
         let chartHeaderY: CGFloat = 382
         let chartLabel = NSTextField(labelWithString: "歷史趨勢")
-        chartLabel.frame = NSRect(x: 2, y: chartHeaderY, width: 110, height: 22)
+        chartLabel.frame = NSRect(x: 2, y: chartHeaderY - 3, width: 110, height: 22)
         chartLabel.font = NSFont.systemFont(ofSize: 13.5, weight: .bold)
         dashboardContainerView.addSubview(chartLabel)
 
@@ -332,12 +333,14 @@ final class DashboardWindowController: NSWindowController {
             dashboardContainerView.isHidden = false
             settingsScrollView.isHidden = true
             lastUpdateLabel.isHidden = false
+            primaryButton.frame.origin.y = 2
             window?.title = "米家藍牙溫濕度計 - 數據圖表"
             reloadData()
         case .settings:
             dashboardContainerView.isHidden = true
             settingsScrollView.isHidden = false
             lastUpdateLabel.isHidden = true
+            primaryButton.frame.origin.y = 14  // 上方沒有時間，與分頁切換同高
             window?.title = "米家藍牙溫濕度計 - 設定"
             reloadSettingsValues()
         }
@@ -410,7 +413,7 @@ final class DashboardWindowController: NSWindowController {
 
     /// 標頭的連線狀態：顏色依可否連線 (綠 = 正常、藍 = 尚未確認、橘 = 連不到)
     private func statusInfo() -> (text: String, reachable: Bool?) {
-        guard let id = selectedDeviceID else { return ("尚未加入裝置，請到「設定」搜尋新裝置", nil) }
+        guard let id = selectedDeviceID else { return ("請到「設定」搜尋新裝置", nil) }
         if let global = coordinator?.globalStatus { return (global, false) }
         let state = coordinator?.state(for: id) ?? DeviceState()
         return (state.status, state.reachable)

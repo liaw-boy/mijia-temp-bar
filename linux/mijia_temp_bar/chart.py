@@ -205,8 +205,8 @@ class ChartView(Gtk.DrawingArea):
             return lx, lx + w
 
         # 始末兩端時間標記
-        _, start_label_right = draw_label(datetime.fromtimestamp(start).strftime("%H:%M"), rect.x, "left")
-        end_label_left, _ = draw_label(datetime.fromtimestamp(end).strftime("%H:%M"), rect.right, "right")
+        _, start_label_right = draw_label(datetime.fromtimestamp(start).strftime(label_format), rect.x, "left")
+        end_label_left, _ = draw_label(datetime.fromtimestamp(end).strftime(label_format), rect.right, "right")
 
         cr.set_line_width(1.0)
         while current <= end:
