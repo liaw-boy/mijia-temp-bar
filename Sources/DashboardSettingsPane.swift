@@ -94,7 +94,7 @@ extension DashboardWindowController {
         }
         addRow(to: card, title: "圖示樣式", caption: nil, controls: [stylePopUp])
         hideWhenDisconnectedCheckbox = checkbox(#selector(handleToggleHideWhenDisconnected))
-        addRow(to: card, title: "僅連線時顯示", caption: "所有裝置都連不到時隱藏狀態列圖示。", controls: [hideWhenDisconnectedCheckbox])
+        addRow(to: card, title: "僅連線時顯示", caption: "所有裝置都連不到時隱藏圖示；再開一次 App 會顯示 10 秒。", controls: [hideWhenDisconnectedCheckbox])
         launchAtLoginCheckbox = checkbox(#selector(handleToggleLaunchAtLogin))
         addRow(to: card, title: "登入時自動啟動", caption: "登入後自動在狀態列顯示。", controls: [launchAtLoginCheckbox])
         launchAtLoginCaption = card.lastCaption
@@ -126,7 +126,7 @@ extension DashboardWindowController {
         // 3. 居家感應
         card = beginSection("居家感應", at: &cursor)
         wifiCheckbox = checkbox(#selector(handleToggleWiFiOnly))
-        addRow(to: card, title: "僅在指定 Wi-Fi 時連線", caption: "離開該網路時完全停止藍牙輪詢。", controls: [wifiCheckbox])
+        addRow(to: card, title: "僅在指定 Wi-Fi 時連線", caption: "離開這個 Wi-Fi 時暫停讀取溫濕度。", controls: [wifiCheckbox])
 
         wifiSSIDTextField = NSTextField(frame: NSRect(x: 0, y: 0, width: 200, height: 22))
         wifiSSIDTextField.placeholderString = "Wi-Fi 名稱 (SSID)"
@@ -143,7 +143,7 @@ extension DashboardWindowController {
         wifiGatewayInfoLabel = card.lastCaption
 
         geofenceCheckbox = checkbox(#selector(handleToggleGeofence))
-        addRow(to: card, title: "GPS 地理圍欄", caption: "以粗略定位判斷是否在家，離家時停機。", controls: [geofenceCheckbox])
+        addRow(to: card, title: "GPS 地理圍欄", caption: "用大概位置判斷是否在家，離家時暫停讀取。", controls: [geofenceCheckbox])
 
         geofenceRadiusPopUp = popUp(100)
         for r in [100.0, 200.0, 500.0, 1000.0] {
@@ -342,14 +342,14 @@ extension DashboardWindowController {
         let isHome = LocationGatekeeper.shared.isInHomeArea
         if LocationGatekeeper.shared.isWiFiOnlyEnabled {
             let target = LocationGatekeeper.shared.targetWiFiSSID ?? "未指定"
-            presenceStatusBadge.stringValue = isHome ? "狀態：已連上指定 Wi-Fi [\(target)] · 藍牙輪詢正常運作中"
-                : "狀態：未連線至指定 Wi-Fi [\(target)] · 已徹底休眠停機 (0 耗電)"
+            presenceStatusBadge.stringValue = isHome ? "狀態：已連上「\(target)」，正常讀取"
+                : "狀態：沒有連上「\(target)」，暫停讀取"
         } else if LocationGatekeeper.shared.isEnabled {
-            let distance = LocationGatekeeper.shared.lastKnownDistance.map { String(format: " (距家約 %.0fm)", $0) } ?? ""
-            presenceStatusBadge.stringValue = isHome ? "狀態：已在居家大範圍內\(distance) · 正常運作"
-                : "狀態：已超出居家大範圍\(distance) · 藍牙停機休眠中"
+            let distance = LocationGatekeeper.shared.lastKnownDistance.map { String(format: " (距家約 %.0f 公尺)", $0) } ?? ""
+            presenceStatusBadge.stringValue = isHome ? "狀態：在家\(distance)，正常讀取"
+                : "狀態：不在家\(distance)，暫停讀取"
         } else {
-            presenceStatusBadge.stringValue = "狀態：持續運作模式 (未開啟在席感應，固定週期輪詢)"
+            presenceStatusBadge.stringValue = "狀態：沒有開啟居家感應，隨時都會讀取"
             presenceStatusBadge.textColor = .textSecondary
             return
         }
@@ -451,7 +451,7 @@ extension DashboardWindowController {
 
         let alert = NSAlert()
         alert.messageText = "Wi-Fi 綁定成功"
-        alert.informativeText = "已綁定 Wi-Fi: \(ssid)\n現在僅在連上該 Wi-Fi 時才會與溫濕度計連線；離網或切換其他網路時將徹底休眠停機。"
+        alert.informativeText = "已綁定 Wi-Fi: \(ssid)\n現在只有連上這個 Wi-Fi 時才會讀取溫濕度計；離開或換到其他網路就會暫停。"
         alert.runModal()
     }
 

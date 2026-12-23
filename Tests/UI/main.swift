@@ -41,7 +41,7 @@ UserDefaults.standard.values = ["GeofenceEnabled": true, "HomeGatewayMAC": "02:0
 gatekeeper.checkCurrentStatus()
 dashboard.updatePresenceStatus()
 let badge = dashboard.presenceStatusBadge!
-check(badge.stringValue.contains("停機"), "離家時寫明停機")
+check(badge.stringValue.contains("暫停讀取"), "離家時寫明暫停")
 check(badge.textColor == .statusAttention, "停機用橘色")
 
 // 狀態更新只改文字，不重建按鈕 (重建會讓鍵盤與 VoiceOver 的焦點消失)
@@ -214,6 +214,9 @@ check(intervals == [180] && dashboard.intervalCaption!.textColor == .textSeconda
 let highBefore = NotificationManager.shared.humidityHigh
 enter("5", in: dashboard.humidityHighField)
 check(NotificationManager.shared.humidityHigh == highBefore && dashboard.humidityHighCaption!.stringValue.contains("沒有變更"), "上限低於下限時說明")
+
+check(dashboard.selectedDeviceID == b.id && !dashboard.exportButton.isEnabled && dashboard.refreshButton.toolTip != nil,
+      "沒有紀錄時不能匯出；不能手動更新時說明原因")
 
 print("介面狀態測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

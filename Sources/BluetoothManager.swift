@@ -155,7 +155,7 @@ final class BluetoothManager: NSObject {
         if let a = attempt, a.phase != .history, !targets.contains(a.id), let current = runtimes[a.id], current.failures > 0 || current.wasFailing {
             mijiaLog("手動更新插隊：中斷 [\(a.id)] 的連線 (這台原本就連不到，不算失敗)")
             finishAttempt(a.id, token: a.token, outcome: .cancelled)
-            delegate?.didUpdateDeviceStatus("設備未在連線範圍內", deviceID: a.id, reachable: false)
+            delegate?.didUpdateDeviceStatus("裝置不在連線範圍內", deviceID: a.id, reachable: false)
         }
         if isSuspended {
             oneShotIDs.formUnion(targets)
@@ -185,7 +185,7 @@ final class BluetoothManager: NSObject {
         }
         updateScanning()
         mijiaLog("【大範圍地理圍欄】\(reason)，全面暫停藍牙輪詢 (0 耗電)")
-        delegate?.didUpdateAdapterStatus("\(reason) · 休眠停機", available: false)
+        delegate?.didUpdateAdapterStatus("\(reason) · 暫停讀取", available: false)
     }
 
     /// 回到居家大範圍內，自動喚醒恢復輪詢
@@ -303,7 +303,7 @@ final class BluetoothManager: NSObject {
         let token = attemptCounter
         let timeout = Backoff.connectTimeout(failures: runtimes[id]?.failures ?? 0)
         let timer = Timer(timeInterval: timeout, repeats: false) { [weak self] _ in
-            self?.finishAttempt(id, token: token, outcome: .failure("連線超時 (設備未在連線範圍內)", timeout: true))
+            self?.finishAttempt(id, token: token, outcome: .failure("連線超時 (裝置不在連線範圍內)", timeout: true))
         }
         RunLoop.main.add(timer, forMode: .common)
         attempt = Attempt(id: id, token: token, phase: .locating, timer: timer)
@@ -369,7 +369,7 @@ final class BluetoothManager: NSObject {
         delegate?.didUpdateReading(reading, deviceID: id)
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"
-        let status = isSuspended ? "離家停機中 (已手動讀取一次)" : "省電休眠中 (下次更新 \(formatter.string(from: rt.due)))"
+        let status = isSuspended ? "離家暫停中 (已手動讀取一次)" : "待機中 (下次更新 \(formatter.string(from: rt.due)))"
         delegate?.didUpdateDeviceStatus(status, deviceID: id, reachable: true)
     }
 
@@ -381,7 +381,7 @@ final class BluetoothManager: NSObject {
         rt.due = Date().addingTimeInterval(delay)
         runtimes[id] = rt
         mijiaLog("\(message) [\(id)]；離線退避 (連續失敗 \(rt.failures) 次)，\(Int(delay)) 秒後重試")
-        delegate?.didUpdateDeviceStatus(timeout ? "設備未在連線範圍內" : "連線失敗，等待下次輪詢", deviceID: id, reachable: false)
+        delegate?.didUpdateDeviceStatus(timeout ? "裝置不在連線範圍內" : "連線失敗，稍後重試", deviceID: id, reachable: false)
     }
 
     // MARK: - 掃描與廣播
@@ -446,7 +446,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
         switch central.state {
         case .poweredOn:
             if isSuspended {
-                delegate?.didUpdateAdapterStatus("\(suspendReason) · 休眠停機", available: false)
+                delegate?.didUpdateAdapterStatus("\(suspendReason) · 暫停讀取", available: false)
             } else {
                 delegate?.didUpdateAdapterStatus("藍牙已就緒", available: true)
             }

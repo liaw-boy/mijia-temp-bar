@@ -431,6 +431,7 @@ final class DashboardWindowController: NSWindowController {
         // 有按鈕時時間往上移，兩者疊成右側一欄；沒有就垂直置中
         lastUpdateLabel.frame.origin.y = primaryButton.isHidden ? 16 : 27
         refreshButton.isEnabled = device?.kind == .stock  // 開源廣播裝置本來就持續更新
+        refreshButton.toolTip = device?.kind == .broadcast ? "這台會自己持續送出數據，不需要手動更新" : nil
         let state = selectedDeviceID.flatMap { coordinator?.state(for: $0) } ?? DeviceState()
         if let r = state.reading {
             showReading(r, outdated: DisplayRules.isOutdated(state, interval: UserDefaults.standard.double(forKey: "RefreshIntervalSeconds")))
@@ -523,7 +524,9 @@ final class DashboardWindowController: NSWindowController {
     }
 
     func reloadData() {
-        chartView.updatePoints(selectedHistory?.points ?? [])
+        let points = selectedHistory?.points ?? []
+        chartView.updatePoints(points)
+        exportButton.isEnabled = !points.isEmpty
     }
 
     @objc private func handleRangeChanged() {

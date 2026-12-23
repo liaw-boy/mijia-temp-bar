@@ -128,7 +128,7 @@ final class ChartView: CardView {
         let graphRect = self.graphRect
 
         if points.isEmpty {
-            let emptyMsg = "尚無採樣數據，設備連線後將自動繪製..." as NSString
+            let emptyMsg = "還沒有紀錄，讀到第一筆溫濕度後就會開始畫" as NSString
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: 13, weight: .medium),
                 .foregroundColor: NSColor.textSecondary
