@@ -205,6 +205,17 @@ do {
     check(DisplayRules.summaryText(name: "客廳", state: up) == "客廳 · 24.5° · 68%", "摘要")
     check(DisplayRules.summaryText(name: "客廳", state: down) == "客廳 · -- (設備未在連線範圍內)", "摘要連不到")
     check(DisplayRules.summaryText(name: "臥室", state: DeviceState()) == "臥室 · 等待讀取", "摘要等待")
+    let readAt = r.lastUpdated
+    check(DisplayRules.isOutdated(down, interval: 300, now: readAt), "連不到：讀數標為舊的")
+    check(!DisplayRules.isOutdated(up, interval: 300, now: readAt.addingTimeInterval(600)), "兩個間隔內：不是舊的")
+    check(DisplayRules.isOutdated(up, interval: 300, now: readAt.addingTimeInterval(601)), "上次連得到但太久沒讀 (藍牙剛恢復)：舊的")
+    let cached = DeviceState(reading: r, reachable: nil, status: "快取", cached: true)
+    check(DisplayRules.isOutdated(cached, interval: 300, now: readAt.addingTimeInterval(86400)), "啟動時的舊快取：舊的")
+    check(!DisplayRules.isOutdated(DeviceState().withStatus("連不到", reachable: false), interval: 300), "沒有讀數就沒有新舊")
+    let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+    let seconds: [TimeInterval] = [-30, 59, 60, 3599, 3600, 57600, 172_799, 172_800]
+    let ages = seconds.map { DisplayRules.ageText(since: t0, now: t0.addingTimeInterval($0)) }
+    check(ages == ["剛剛", "剛剛", "1 分鐘前", "59 分鐘前", "1 小時前", "16 小時前", "47 小時前", "2 天前"], "多久以前")
 
     // 換地方：主裝置不在附近時改顯示附近那台 (最近讀到的)，不改主裝置
     func st(_ reachable: Bool?, _ minute: Double) -> DeviceState {

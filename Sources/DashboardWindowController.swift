@@ -419,7 +419,7 @@ final class DashboardWindowController: NSWindowController {
         refreshButton.isEnabled = device?.kind == .stock  // 開源廣播裝置本來就持續更新
         let state = selectedDeviceID.flatMap { coordinator?.state(for: $0) } ?? DeviceState()
         if let r = state.reading {
-            showReading(r)
+            showReading(r, outdated: DisplayRules.isOutdated(state, interval: UserDefaults.standard.double(forKey: "RefreshIntervalSeconds")))
         } else {
             showEmpty()
         }
@@ -462,28 +462,33 @@ final class DashboardWindowController: NSWindowController {
         deviceView.temperature = nil
         deviceView.humidity = nil
         deviceView.batteryPercent = nil
+        deviceView.alphaValue = 1
         lastUpdateLabel.stringValue = "最後讀取 --:--"
     }
 
-    private func showReading(_ r: SensorReading) {
-        setValue(tempValueLabel, String(format: "%.1f", r.temperature), unit: "°C")
+    /// outdated：連不到裝置，數字是上次讀到的；調暗並寫明多久以前，免得被當成現在的讀數
+    private func showReading(_ r: SensorReading, outdated: Bool) {
+        let valueColor = outdated ? NSColor(white: 0.55, alpha: 1.0) : .white
+        let age = DisplayRules.ageText(since: r.lastUpdated)
+        func trackColor(_ color: NSColor) -> NSColor { outdated ? NSColor(white: 0.55, alpha: 1.0) : color }
+        setValue(tempValueLabel, String(format: "%.1f", r.temperature), unit: "°C", color: valueColor)
         if let range = selectedHistory?.todayTemperatureRange() {
             tempSubLabel.stringValue = String(format: "今日 %.1f° ~ %.1f°", range.min, range.max)
             let span = range.max - range.min
-            tempTrack.show(color: .metricTemperature, band: 0...1, marker: span > 0 ? (r.temperature - range.min) / span : 0.5)
+            tempTrack.show(color: trackColor(.metricTemperature), band: 0...1, marker: span > 0 ? (r.temperature - range.min) / span : 0.5)
         } else {
             tempSubLabel.stringValue = "今日尚無紀錄"
             tempTrack.show(color: .metricTemperature, band: nil)
         }
 
-        setValue(humValueLabel, String(format: "%.0f", r.humidity), unit: "%")
+        setValue(humValueLabel, String(format: "%.0f", r.humidity), unit: "%", color: valueColor)
         let comfort = (r.humidity >= 40 && r.humidity <= 65) ? "舒適" : (r.humidity > 65 ? "偏濕" : "偏乾")
-        humSubLabel.stringValue = comfort
-        humTrack.show(color: .metricHumidity, band: 0.40...0.65, marker: r.humidity / 100)  // 亮段是舒適範圍
+        humSubLabel.stringValue = outdated ? "\(age)的讀數" : comfort
+        humTrack.show(color: trackColor(.metricHumidity), band: 0.40...0.65, marker: r.humidity / 100)  // 亮段是舒適範圍
 
         let low = LowBatteryPolicy.isLow(percent: r.batteryPercent, voltage: r.voltage)
-        setValue(batValueLabel, "\(r.batteryPercent)", unit: "%", color: low ? .metricWarning : .white)
-        batTrack.show(color: low ? .metricWarning : .metricBattery, band: 0...max(0, Double(r.batteryPercent) / 100))
+        setValue(batValueLabel, "\(r.batteryPercent)", unit: "%", color: low ? .metricWarning : valueColor)
+        batTrack.show(color: low ? .metricWarning : trackColor(.metricBattery), band: 0...max(0, Double(r.batteryPercent) / 100))
         if low {
             batSubLabel.stringValue = String(format: "%.3f V · 電量過低，請更換電池", r.voltage)
             batSubLabel.textColor = .metricWarning
@@ -495,10 +500,11 @@ final class DashboardWindowController: NSWindowController {
         deviceView.temperature = r.temperature
         deviceView.humidity = r.humidity
         deviceView.batteryPercent = r.batteryPercent
+        deviceView.alphaValue = outdated ? 0.5 : 1
 
         let df = DateFormatter()
         df.dateFormat = Calendar.current.isDateInToday(r.lastUpdated) ? "HH:mm:ss" : "MM/dd HH:mm"
-        lastUpdateLabel.stringValue = "最後讀取 \(df.string(from: r.lastUpdated))"
+        lastUpdateLabel.stringValue = "最後讀取 \(df.string(from: r.lastUpdated))" + (outdated ? "（\(age)）" : "")
     }
 
     func reloadData() {

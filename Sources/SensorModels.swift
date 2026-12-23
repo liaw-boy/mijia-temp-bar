@@ -77,6 +77,20 @@ enum DisplayRules {
         return (r.temperature, r.humidity)
     }
 
+    /// 面板上的讀數是不是舊的：連不到裝置，或太久沒有新讀數 (藍牙關閉、離家停機、剛啟動時 reachable 還沒更新)
+    static func isOutdated(_ state: DeviceState, interval: TimeInterval, now: Date = Date()) -> Bool {
+        guard let r = state.reading else { return false }
+        return state.reachable == false || Backoff.isBroadcastStale(lastSeen: r.lastUpdated, interval: interval, now: now)
+    }
+
+    static func ageText(since date: Date, now: Date = Date()) -> String {
+        let minutes = Int(now.timeIntervalSince(date) / 60)
+        if minutes < 1 { return "剛剛" }
+        if minutes < 60 { return "\(minutes) 分鐘前" }
+        if minutes < 48 * 60 { return "\(minutes / 60) 小時前" }
+        return "\(minutes / (24 * 60)) 天前"
+    }
+
     static func formatTemp(_ value: Double?) -> String {
         value.map { String(format: "%.1f", $0) } ?? "--"
     }

@@ -398,7 +398,7 @@ extension StatusBarController: BluetoothManagerDelegate {
         adapterStatus = available ? nil : status
         if available { adapterHint = nil }
         refreshTray()
-        dashboardController?.refreshStatus()
+        dashboardController?.applySelectedState()  // 藍牙恢復時，舊讀數也要重新判斷
         scheduleStatusWrite()
     }
 
