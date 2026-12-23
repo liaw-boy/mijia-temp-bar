@@ -319,6 +319,7 @@ final class DashboardWindowController: NSWindowController {
     // MARK: - 分頁切換 (Tab Navigation)
     @objc private func handleTopTabChanged() {
         let tab = WindowTab(rawValue: topSegmentedControl.selectedSegment) ?? .dashboard
+        Motion.fade(mainContainer)
         switchTab(tab)
     }
 
@@ -389,13 +390,23 @@ final class DashboardWindowController: NSWindowController {
         let i = devicePopUp.indexOfSelectedItem
         guard popUpDeviceIDs.indices.contains(i) else { return }
         selectedDeviceID = popUpDeviceIDs[i]
+        Motion.fade(mainContainer)
         applySelectedState()
     }
 
     /// 某台裝置有新讀數或狀態 (由 StatusBarController 呼叫)
     func deviceStateChanged(_ id: String) {
-        if id == selectedDeviceID { applySelectedState() }
         refreshDeviceCaption(id)  // 設定頁的裝置列顯示每台的讀數與狀態
+        guard id == selectedDeviceID else { return }
+        let values: [NSTextField] = [tempValueLabel, humValueLabel, batValueLabel]
+        let shown = values.map(\.attributedStringValue), status = statusDotLabel.stringValue, latest = chartView.latest
+        applySelectedState()
+        // 只有看得見的內容變了才動；字的顏色也算 (連不到時數字會變淡)
+        let changed = zip(values, shown).filter { $0.attributedStringValue != $1 }.map(\.0)
+        for label in changed { label.superview.map(Motion.fade) }
+        if !changed.isEmpty { Motion.fade(deviceView) }
+        if statusDotLabel.stringValue != status { Motion.fade(statusDotLabel) }
+        if chartView.latest != latest { Motion.fade(chartView) }
     }
 
     func applySelectedState() {
@@ -510,10 +521,13 @@ final class DashboardWindowController: NSWindowController {
     @objc private func handleRangeChanged() {
         let ranges: [TimeInterval?] = [6 * 3600, 24 * 3600, 7 * 86400, nil]
         let i = rangePopUp.indexOfSelectedItem
-        if ranges.indices.contains(i) { chartView.timeRange = ranges[i] }
+        guard ranges.indices.contains(i) else { return }
+        Motion.fade(chartView)
+        chartView.timeRange = ranges[i]
     }
 
     @objc private func handleChartSegmentChanged() {
+        Motion.fade(chartView)
         switch chartSegmentedControl.selectedSegment {
         case 0: chartView.dataType = .overview
         case 1: chartView.dataType = .temperature

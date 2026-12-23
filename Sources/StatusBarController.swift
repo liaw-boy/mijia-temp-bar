@@ -144,7 +144,6 @@ final class StatusBarController: NSObject {
         ) { [weak self] _ in
             self?.popover.performClose(nil)
         }
-        popover.animates = true
     }
 
     // MARK: - 狀態列點擊
@@ -170,6 +169,7 @@ final class StatusBarController: NSObject {
         dashboardController?.updatePresenceStatus()
         dashboardController?.switchTab(tab)
         NSApp.activate(ignoringOtherApps: true)
+        popover.animates = !Motion.reduceMotion
         popover.appearance = NSApp.effectiveAppearance  // 跟系統深淺；不指定會跟著狀態列，配深色桌布時一直是深的
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
@@ -193,7 +193,7 @@ final class StatusBarController: NSObject {
         popover.close()
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
-        popover.animates = true
+        popover.animates = !Motion.reduceMotion
         popoverAnchorWidth = b.bounds.width
         installOutsideClickMonitor()
     }

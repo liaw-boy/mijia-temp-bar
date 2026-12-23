@@ -134,5 +134,41 @@ check(trayButton.accessibilityLabel() == "連不到溫濕度計", "連不到時 
 StatusItemRenderer.showText("尚未加入裝置", on: trayButton)
 check(trayButton.accessibilityLabel() == "尚未加入裝置" && trayButton.image == nil, "換回文字時不留舊名稱與舊圖")
 
+// 過場：只在面板開著、看得見的內容真的變了才動；快速連續切換後畫面是最後選的那台
+func reading(_ t: Double, _ h: Double) -> DeviceState {
+    DeviceState(reading: SensorReading(temperature: t, humidity: h, batteryPercent: 80, voltage: 2.98, rssi: -60, deviceName: "",
+                                       lastUpdated: Date(), mode: "", isBroadcast: false), reachable: true, status: "已連線", cached: false)
+}
+let tempCard = dashboard.tempValueLabel.superview!, humCard = dashboard.humValueLabel.superview!
+func moves(_ view: NSView) -> Bool { view.layer?.animation(forKey: kCATransition) != nil }
+func settle() { for v in [tempCard, humCard, dashboard.chartView!, dashboard.mainContainer!] { v.wantsLayer = true; v.layer?.removeAllAnimations() } }
+coordinator.states = [a.id: reading(20, 50), b.id: reading(30, 60)]
+dashboard.selectDevice(a.id)
+dashboard.deviceStateChanged(a.id)
+settle()
+coordinator.states[a.id] = reading(21, 50)
+dashboard.deviceStateChanged(a.id)
+check(!moves(tempCard), "面板沒開著時不動")
+let whenVisible = Motion.isAllowed
+Motion.isAllowed = { _ in true }
+coordinator.states[a.id] = reading(22, 50)
+dashboard.deviceStateChanged(a.id)
+check(moves(tempCard) && !moves(humCard), "只有變了的卡片會動")
+settle()
+dashboard.deviceStateChanged(a.id)
+check(!moves(tempCard) && !moves(dashboard.chartView), "內容沒變就不動")
+coordinator.states[a.id] = DeviceState(reading: reading(22, 50).reading!, reachable: false, status: "連不到裝置", cached: false)
+dashboard.deviceStateChanged(a.id)
+check(moves(dashboard.statusDotLabel), "連不到裝置時狀態會動")
+for i in [1, 0, 1] {
+    dashboard.devicePopUp.selectItem(at: i)
+    _ = dashboard.devicePopUp.sendAction(dashboard.devicePopUp.action, to: dashboard)
+}
+check(moves(dashboard.mainContainer) && dashboard.tempValueLabel.stringValue.hasPrefix("30.0"), "連按切換後是最後選的那台")
+dashboard.rangePopUp.selectItem(at: 0)
+_ = dashboard.rangePopUp.sendAction(dashboard.rangePopUp.action, to: dashboard)
+check(moves(dashboard.chartView) && dashboard.chartView.timeRange == 6 * 3600, "換時間範圍時圖表會動且立刻生效")
+Motion.isAllowed = whenVisible
+
 print("介面狀態測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

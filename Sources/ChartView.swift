@@ -21,6 +21,7 @@ final class ChartView: CardView {
 
     private var allPoints: [HistoryPoint] = []
     private var points: [HistoryPoint] = []
+    var latest: Date? { allPoints.last?.timestamp }
     private var trackingArea: NSTrackingArea?
     private var hoveredPoint: HistoryPoint?
     private var hoveredPointCoord: CGPoint?
