@@ -3,8 +3,8 @@ import AppKit
 enum DisplayStyle: Int {
     case statsBadge = 0 // 雙行微型膠囊風格 (TMP / HUM 雙行對齊)
     case stacked = 1    // 純數字雙行堆疊 (26.1° / 63%)
-    case horizontal = 2 // 橫向完整 (🌡️ 26.1°C  💧 65%)
-    case tempOnly = 3   // 僅溫度 (🌡️ 26.1°C)
+    case horizontal = 2 // 橫向完整 (溫度計圖示 26.1°C  65%)
+    case tempOnly = 3   // 僅溫度 (溫度計圖示 26.1°C)
     case compact = 4    // 緊湊單行 (26.1° 65%)
 }
 
@@ -24,19 +24,24 @@ enum StatusItemRenderer {
             button.image = makeStackedImage(temp: "\(t)°", hum: "\(h)%")
             button.imagePosition = .imageOnly
         case .horizontal:
-            showText("🌡️ \(t)°C  💧 \(h)%", on: button)
+            showText("\(t)°C  \(h)%", symbol: thermometer, on: button)
         case .tempOnly:
-            showText("🌡️ \(t)°C", on: button)
+            showText("\(t)°C", symbol: thermometer, on: button)
         case .compact:
             showText("\(t)° \(h)%", on: button)
         }
+        // 圖片樣式沒有文字，VoiceOver 需要名稱；一律唸同一句，不隨樣式改變
+        button.setAccessibilityLabel(temp == nil ? "連不到溫濕度計" : "溫度 \(t) 度，濕度 \(h)%")
     }
 
-    /// 純文字顯示：一併把 imagePosition 改回來 (雙行樣式設成 imageOnly 後文字會被藏起來)
-    static func showText(_ text: String, on button: NSStatusBarButton) {
-        button.image = nil
-        button.imagePosition = .noImage
+    static let thermometer = "thermometer"
+
+    /// 文字 (可帶一個 SF Symbol)：一併把 imagePosition 改回來 (雙行樣式設成 imageOnly 後文字會被藏起來)
+    static func showText(_ text: String, symbol: String? = nil, on button: NSStatusBarButton) {
+        button.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        button.imagePosition = button.image == nil ? .noImage : .imageLeading
         button.title = text
+        button.setAccessibilityLabel(text)
     }
 
     /// 產生 [TMP] / [HUM] 雙行微型膠囊影像 (上下完全貼滿 24pt 版)

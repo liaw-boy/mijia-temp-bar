@@ -397,7 +397,7 @@ extension DashboardWindowController {
             updateButton.title = "前往下載"
             updateStatusLabel.stringValue = "有新版本 \(version)，請前往 GitHub 下載。"
             updateStatusLabel.textColor = .statusAttention
-            topSegmentedControl.setLabel("設定 ●", forSegment: 1)
+            topSegmentedControl.setLabel("設定 (有更新)", forSegment: 1)
         case .failed(let message):
             availableUpdateURL = nil
             updateButton.title = "檢查更新"
@@ -593,7 +593,7 @@ extension DashboardWindowController {
             }
             controls.append(small("重新命名…", 78, #selector(handleRowRename(_:)), tag: i))
             controls.append(small("移除…", 56, #selector(handleRowRemove(_:)), tag: i))
-            let star = devices.count > 1 && isPrimary ? "  ★ 狀態列顯示中" : ""
+            let star = devices.count > 1 && isPrimary ? " · 狀態列顯示中" : ""
             addRow(to: card, title: device.name + star, caption: deviceCaption(device.id), controls: controls)
             deviceRowCaptions[device.id] = card.lastCaption
         }

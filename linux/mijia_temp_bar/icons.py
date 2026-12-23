@@ -16,8 +16,8 @@ from gi.repository import Pango, PangoCairo  # noqa: E402
 PANEL_HEIGHT = 24
 PANEL_TEXT_COLOR = (1.0, 1.0, 1.0)  # GNOME 頂部面板為深色底
 
-TEMP_BADGE_COLOR = (0.92, 0.35, 0.10)  # 熱能暖橙 #EA580C
-HUM_BADGE_COLOR = (0.05, 0.55, 0.88)   # 濕度湛藍 #0284C7
+TEMP_BADGE_COLOR = (0.71, 0.28, 0.06)  # 磚橙，白字對比 5.4:1
+HUM_BADGE_COLOR = (0.17, 0.42, 0.61)   # 灰藍，白字對比 5.7:1
 
 
 # MARK: - 文字工具 (儀表板圖表也共用)

@@ -96,7 +96,7 @@ final class StatusBarController: NSObject {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.isVisible = true
         if let button = statusItem.button {
-            button.title = "🌡️ 搜尋中..."
+            StatusItemRenderer.showText("搜尋中…", symbol: StatusItemRenderer.thermometer, on: button)
             button.toolTip = "米家藍牙溫濕度計"
             button.target = self
             button.action = #selector(handleStatusButtonClick)
@@ -217,13 +217,13 @@ final class StatusBarController: NSObject {
         let shown = deviceStore.device(displayedID)
         shownID = shown?.id
         guard let primary = shown else {
-            StatusItemRenderer.showText("🌡️ 尚未加入裝置", on: button)
+            StatusItemRenderer.showText("尚未加入裝置", symbol: StatusItemRenderer.thermometer, on: button)
             button.toolTip = "尚未加入裝置：點一下搜尋新裝置"
             return
         }
         let state = states[primary.id] ?? DeviceState()
         if state.reading == nil && state.reachable != false {
-            StatusItemRenderer.showText("🌡️ \(adapterStatus ?? state.status)", on: button)
+            StatusItemRenderer.showText(adapterStatus ?? state.status, symbol: StatusItemRenderer.thermometer, on: button)
             button.toolTip = primary.name
             return
         }

@@ -404,7 +404,10 @@ final class DashboardWindowController: NSWindowController {
         modelBadgeLabel.isHidden = true  // 位置讓給「設為狀態列」按鈕；連線模式在右鍵選單的裝置資訊裡
         let isPrimary = device != nil && device?.id == coordinator?.primaryID
         let multiple = (coordinator?.devices.count ?? 0) > 1
-        primaryButton.title = isPrimary ? "★ 狀態列顯示中" : "顯示在狀態列"
+        primaryButton.title = isPrimary ? "狀態列顯示中" : "顯示在狀態列"
+        primaryButton.image = isPrimary ? NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil) : nil
+        primaryButton.imagePosition = isPrimary ? .imageLeading : .noImage
+        primaryButton.imageHugsTitle = true
         primaryButton.isEnabled = device != nil && !isPrimary
         primaryButton.isHidden = device == nil || !multiple
         // 有按鈕時時間往上移，兩者疊成右側一欄；沒有就垂直置中

@@ -122,5 +122,17 @@ for look in [NSAppearance.Name.aqua, .darkAqua] {
     }
 }
 
+// 狀態列五種樣式都不用表情符號，而且都有 VoiceOver 名稱
+let trayButton = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 120, height: 24))
+for raw in 0...4 {
+    StatusItemRenderer.apply(style: DisplayStyle(rawValue: raw)!, temp: 24.6, hum: 58, to: trayButton)
+    check(!trayButton.title.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.value == 0xFE0F }, "樣式 \(raw) 不用表情符號")
+    check(trayButton.accessibilityLabel() == "溫度 24.6 度，濕度 58%", "樣式 \(raw) 有 VoiceOver 名稱")
+}
+StatusItemRenderer.apply(style: .statsBadge, temp: nil, hum: nil, to: trayButton)
+check(trayButton.accessibilityLabel() == "連不到溫濕度計", "連不到時 VoiceOver 要說明")
+StatusItemRenderer.showText("尚未加入裝置", on: trayButton)
+check(trayButton.accessibilityLabel() == "尚未加入裝置" && trayButton.image == nil, "換回文字時不留舊名稱與舊圖")
+
 print("介面狀態測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)
