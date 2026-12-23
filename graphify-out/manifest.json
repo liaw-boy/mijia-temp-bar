@@ -6,15 +6,15 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1794574110.5551016,
-    "seen": 1796615288.0274382,
-    "ast_hash": "2277a6923af90186fb3d8aedf7882cd1",
+    "mtime": 1797946348.6892967,
+    "seen": 1797946349.499163,
+    "ast_hash": "0119f64f94f152da654fe5e12d8f862d",
     "semantic_hash": ""
   },
   "Sources/AdvertisementParser.swift": {
-    "mtime": 1794730741.2189815,
-    "seen": 1796615288.02744,
-    "ast_hash": "658f2078101ccc8d1f841217b7837422",
+    "mtime": 1797945924.7063754,
+    "seen": 1797946178.171511,
+    "ast_hash": "f63a97df4f9b2421a1069c13b17acb76",
     "semantic_hash": ""
   },
   "Sources/AlertPolicies.swift": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "Sources/DashboardWindowController.swift": {
-    "mtime": 1797917364.5624523,
-    "seen": 1797917435.443201,
-    "ast_hash": "77177e18ed4412b0c36c38e8dc0351c0",
+    "mtime": 1798010209.588338,
+    "seen": 1798010243.49426,
+    "ast_hash": "0ed6307fee63d1ddc87dc56cbe6ad6c7",
     "semantic_hash": ""
   },
   "Sources/DeviceDiscovery.swift": {
@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "Sources/SensorModels.swift": {
-    "mtime": 1794730741.2227416,
-    "seen": 1796615288.027454,
-    "ast_hash": "2c5a02298fae3fc9c2ad3d04f103d8ab",
+    "mtime": 1798010209.5881329,
+    "seen": 1798010243.494273,
+    "ast_hash": "9797240ee0ef2c19cc34e91b030a4e44",
     "semantic_hash": ""
   },
   "Sources/SingleInstance.swift": {
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "Sources/StatusBarController.swift": {
-    "mtime": 1796616276.4109385,
-    "seen": 1796787171.8046641,
-    "ast_hash": "c6f352b826850049d49e024345b47b56",
+    "mtime": 1798010209.5885115,
+    "seen": 1798010243.4942741,
+    "ast_hash": "580c55d1f7ca72bd7d4ed66ace02af0e",
     "semantic_hash": ""
   },
   "Sources/StatusFile.swift": {
@@ -186,9 +186,9 @@
     "semantic_hash": ""
   },
   "Tests/main.swift": {
-    "mtime": 1797915373.6522286,
-    "seen": 1797915375.671225,
-    "ast_hash": "f592067b4cc31185ebbc386a23bd8ba2",
+    "mtime": 1798010209.588826,
+    "seen": 1798010243.494279,
+    "ast_hash": "f0d2cdb31c5a55a3b1400a7f94c78cba",
     "semantic_hash": ""
   },
   "bundle.sh": {
