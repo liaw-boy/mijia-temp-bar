@@ -102,6 +102,15 @@ class PerDeviceHistoryTests(unittest.TestCase):
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].read_text(encoding="utf-8"), "{broken")
 
+    def test_original_is_kept_when_it_cannot_be_set_aside(self):
+        self.base.mkdir(parents=True)
+        path = self.base / "A4C138000001.json"
+        path.write_text("{broken", encoding="utf-8")
+        with mock.patch("mijia_temp_bar.history.copy_without_overwrite", return_value=False):  # 同名備份已存在
+            history = HistoryManager(path)
+        history.add_point(20.0, 50.0, 3.0, 100, timestamp=1.0)
+        self.assertEqual(path.read_text(encoding="utf-8"), "{broken")
+
     def test_non_utf8_file_is_set_aside_not_crash(self):
         self.base.mkdir(parents=True)
         path = self.base / "A4C138000001.json"

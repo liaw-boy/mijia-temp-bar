@@ -1,13 +1,17 @@
 """偏好設定與 XDG 路徑 (對應 macOS 版的 UserDefaults)。"""
 
 import json
+import logging
 import os
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 APP_ID = "io.github.liaw_boy.MijiaTempBar"
 APP_DIR_NAME = "mijia-temp-bar"
+
+_logger = logging.getLogger("MijiaTempBar")  # logger.py 引用本模組，這裡不能反過來引用
 
 
 def xdg_dir(env: str, fallback: str) -> Path:
@@ -56,12 +60,28 @@ class Settings:
         self._path = path
         self._lock = threading.Lock()
         self._data: dict = {}
+        self._read_only = False  # 讀不到或無法另存原檔時不寫入，避免蓋掉使用者的裝置清單
         try:
             loaded = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                self._data = loaded
-        except (OSError, ValueError):
+            if not isinstance(loaded, dict):
+                raise ValueError("not a JSON object")
+            self._data = loaded
+        except FileNotFoundError:
             pass
+        except OSError as e:
+            self._read_only = True
+            _logger.warning("無法讀取設定檔，本次不寫入: %s", e)
+        except ValueError:
+            self._set_aside_corrupted()
+
+    def _set_aside_corrupted(self) -> None:
+        backup = self._path.with_name(f"{self._path.stem}.corrupt-{time.time_ns()}.json")
+        try:
+            os.rename(self._path, backup)
+            _logger.warning("設定檔損毀，已另存為 %s", backup.name)
+        except OSError as e:
+            self._read_only = True
+            _logger.warning("設定檔損毀且無法另存，本次不寫入: %s", e)
 
     def get(self, key: str, default=None):
         with self._lock:
@@ -70,12 +90,14 @@ class Settings:
     def set(self, key: str, value) -> None:
         with self._lock:
             self._data[key] = value
+            if self._read_only:
+                return
             text = json.dumps(self._data, ensure_ascii=False, indent=2)
             # 寫檔也放在鎖內，避免兩個執行緒的寫入順序對調而蓋掉較新的設定
             try:
                 atomic_write_text(self._path, text)
-            except OSError:
-                pass
+            except OSError as e:
+                _logger.warning("無法寫入設定檔: %s", e)
 
 
 settings = Settings()

@@ -105,7 +105,9 @@ class HistoryManager:
         """損毀的檔案先另存一份，避免下次寫入時被默默覆蓋。"""
         backup = self.storage_path.with_name(f"{self.storage_path.stem}.corrupt-{int(time.time())}.json")
         try:
-            copy_without_overwrite(self.storage_path, backup)
+            if not copy_without_overwrite(self.storage_path, backup):
+                self._read_only = True  # 同一秒的備份已存在，保守起見不覆蓋原檔
+                return
             mijia_log(f"歷史檔損毀，已另存為 {backup.name}")
         except OSError as e:
             self._read_only = True
