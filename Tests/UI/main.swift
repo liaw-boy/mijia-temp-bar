@@ -182,5 +182,26 @@ for control in [dashboard.devicePopUp, dashboard.rangePopUp, dashboard.topSegmen
 chart.updatePoints(points)
 check(chart.accessibilityValue() as? String == "溫度 24.0 到 25.9 度，濕度 50 到 50%，共 20 筆", "圖表唸出範圍")
 
+// 搜尋視窗：Esc 可關閉；沒勾選就不能按「加入所選」 (換成不會顯示的視窗)
+final class HiddenPanel: NSPanel {
+    override func makeKeyAndOrderFront(_ sender: Any?) {}
+    override func orderFront(_ sender: Any?) {}
+    override var isVisible: Bool { true }
+}
+let search = DeviceSearchWindowController(duration: 20) { [] }
+let panel = HiddenPanel(contentRect: search.window!.frame, styleMask: [.titled], backing: .buffered, defer: true)
+let searchView = search.window!.contentView!
+search.window!.contentView = NSView()
+panel.contentView = searchView
+search.window = panel
+func searchButton(_ title: String) -> NSButton? { descendants(searchView).compactMap { $0 as? NSButton }.first { $0.title.hasPrefix(title) } }
+search.showSearching()
+check(searchButton("取消")?.keyEquivalent == "\u{1b}", "搜尋中按 Esc 可取消")
+search.finish([DiscoveredDevice(id: "C1", name: "LYWSD03MMC", kind: .stock, rssi: -48, measurement: nil),
+               DiscoveredDevice(id: "C2", name: "ATC_000001", kind: .broadcast, rssi: -70, measurement: nil)])
+check(searchButton("加入所選")?.isEnabled == false, "沒勾選不能按加入")
+searchButton("LYWSD03MMC")?.performClick(nil)
+check(searchButton("加入所選")?.isEnabled == true, "勾選後可以按加入")
+
 print("介面狀態測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)
