@@ -4,7 +4,8 @@ import Foundation
 enum LowBatteryPolicy {
     static let lowPercent = 15
     static let lowVoltage = 2.60
-    static let recoveredPercent = 30            // 換新電池 (電量回升到此值以上) 重置冷卻
+    static let recoveredPercent = 30            // 換新電池 (電量與電壓都回升到此值以上) 重置冷卻
+    static let recoveredVoltage = 2.70          // 電壓隨溫度與負載跳動，要明顯高於低電壓門檻
     static let cooldown: TimeInterval = 86400   // 24 小時內不重複提醒
 
     static func isLow(percent: Int, voltage: Double) -> Bool {
@@ -14,7 +15,7 @@ enum LowBatteryPolicy {
     /// 回傳 (是否通知, 新的上次通知時間)
     static func next(lastAlert: Date?, percent: Int, voltage: Double, now: Date) -> (notify: Bool, lastAlert: Date?) {
         guard isLow(percent: percent, voltage: voltage) else {
-            return (false, percent > recoveredPercent ? nil : lastAlert)
+            return (false, percent > recoveredPercent && voltage > recoveredVoltage ? nil : lastAlert)
         }
         if let last = lastAlert, now.timeIntervalSince(last) < cooldown {
             return (false, last)
@@ -37,7 +38,8 @@ struct HumidityMonitor {
     mutating func check(humidity: Double, high: Double, low: Double, now: Date) -> Level? {
         let current: Level = humidity > high ? .high : (humidity < low ? .low : .normal)
         if current == .normal {
-            if humidity <= high - Self.hysteresis && humidity >= low + Self.hysteresis {
+            let margin = min(Self.hysteresis, high - low)  // 上下限很近時緩衝跟著縮小，才回得到正常
+            if state == .high ? humidity <= high - margin : humidity >= low + margin {
                 state = .normal
                 lastAlert = nil
             }

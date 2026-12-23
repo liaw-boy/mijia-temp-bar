@@ -178,6 +178,9 @@ do {
     check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 10, voltage: 2.5, now: t(1500)) == (false, t(1000)), "低電量冷卻")
     check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 80, voltage: 3.0, now: t(1500)) == (false, nil), "換電池重置")
     check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 25, voltage: 2.8, now: t(1500)) == (false, t(1000)), "未回升保留冷卻")
+    // 2.60V 換算約 55%：電壓在門檻附近跳動時，不能把 24 小時冷卻清掉
+    check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 56, voltage: 2.61, now: t(1500)) == (false, t(1000)), "電壓在門檻附近保留冷卻")
+    check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 67, voltage: 2.71, now: t(1500)) == (false, nil), "電壓明顯回升才重置")
 
     var m = HumidityMonitor()
     check(m.check(humidity: 75, high: 70, low: 30, now: t(0)) == .high, "濕度過高通知")
@@ -187,6 +190,11 @@ do {
     check(m.check(humidity: 75, high: 70, low: 30, now: t(HumidityMonitor.repeatInterval)) == .high, "3 小時再提醒")
     var other = HumidityMonitor()
     check(other.check(humidity: 55, high: 70, low: 30, now: t(1)) == nil && m.state == .high, "每台狀態獨立")
+    // 上下限只差 3% 時，回到範圍內也要能重新武裝
+    var narrow = HumidityMonitor()
+    check(narrow.check(humidity: 55, high: 50, low: 47, now: t(0)) == .high, "窄範圍：過高通知")
+    check(narrow.check(humidity: 48, high: 50, low: 47, now: t(10)) == nil, "窄範圍：回到範圍內")
+    check(narrow.check(humidity: 55, high: 50, low: 47, now: t(20)) == .high, "窄範圍：再次過高要通知")
 }
 
 // MARK: - 顯示規則與搜尋

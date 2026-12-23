@@ -66,6 +66,12 @@ class HumidityMonitorTests(unittest.TestCase):
         self.assertIsNone(m.check(60, 70, 30, 3))   # 回到安全範圍，重新武裝
         self.assertEqual(m.check(75, 70, 30, 4), "high")
 
+    def test_narrow_range_still_rearms(self):
+        m = HumidityMonitor()
+        self.assertEqual(m.check(55, 50, 47, 0), "high")
+        self.assertIsNone(m.check(48, 50, 47, 10))
+        self.assertEqual(m.check(55, 50, 47, 20), "high")
+
     def test_valid_thresholds(self):
         self.assertTrue(valid_thresholds(70, 30))
         self.assertFalse(valid_thresholds(30, 70))
@@ -86,6 +92,11 @@ class PerDeviceLowBatteryTests(unittest.TestCase):
 
     def test_ok_but_not_recovered_keeps_cooldown(self):
         self.assertEqual(next_low_battery_state(1000.0, 25, 2.8, 1500.0), (False, 1000.0))
+
+    def test_voltage_near_threshold_keeps_cooldown(self):
+        # 2.60V 換算約 55%：電壓在門檻附近跳動時，不能把 24 小時冷卻清掉
+        self.assertEqual(next_low_battery_state(1000.0, 56, 2.61, 1500.0), (False, 1000.0))
+        self.assertEqual(next_low_battery_state(1000.0, 67, 2.71, 1500.0), (False, None))
 
 
 class PerDeviceHumidityTests(unittest.TestCase):

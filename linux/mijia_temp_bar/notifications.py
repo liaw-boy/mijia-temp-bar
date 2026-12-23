@@ -9,7 +9,8 @@ from .settings import settings
 
 LOW_BATTERY_PERCENT = 15
 LOW_VOLTAGE = 2.60
-RECOVERED_PERCENT = 30           # 換新電池後 (電量回升到此值以上) 重置冷卻
+RECOVERED_PERCENT = 30           # 換新電池後 (電量與電壓都回升到此值以上) 重置冷卻
+RECOVERED_VOLTAGE = 2.70         # 電壓隨溫度與負載跳動，要明顯高於低電壓門檻
 COOLDOWN_SECONDS = 24 * 3600     # 24 小時內不重複提醒
 
 HUMIDITY_REPEAT_SECONDS = 3 * 3600  # 持續超標時的再次提醒間隔
@@ -44,9 +45,10 @@ def set_enabled(enabled: bool) -> None:
 
 def next_low_battery_state(last_alert: Optional[float], battery_percent: int, voltage: float,
                            now: float) -> Tuple[bool, Optional[float]]:
-    """回傳 (是否通知, 新的上次通知時間)；電量回升到 30% 以上 (換新電池) 時清除冷卻。"""
+    """回傳 (是否通知, 新的上次通知時間)；電量與電壓都明顯回升 (換新電池) 時清除冷卻。"""
     if not is_low(battery_percent, voltage):
-        return False, (None if battery_percent > RECOVERED_PERCENT else last_alert)
+        recovered = battery_percent > RECOVERED_PERCENT and voltage > RECOVERED_VOLTAGE
+        return False, (None if recovered else last_alert)
     if should_alert(battery_percent, voltage, last_alert, now):
         return True, now
     return False, last_alert
@@ -101,7 +103,8 @@ class HumidityMonitor:
         """回傳 "high" / "low" 表示此刻應通知，None 表示不通知。"""
         current = "high" if humidity > high else ("low" if humidity < low else "normal")
         if current == "normal":
-            if low + HUMIDITY_HYSTERESIS <= humidity <= high - HUMIDITY_HYSTERESIS:
+            margin = min(HUMIDITY_HYSTERESIS, high - low)  # 上下限很近時緩衝跟著縮小，才回得到正常
+            if humidity <= high - margin if self._state == "high" else humidity >= low + margin:
                 self.reset()
             return None
 
