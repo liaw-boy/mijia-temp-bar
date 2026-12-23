@@ -219,6 +219,7 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
         lastKnownDistance = nil
         bluetoothManager?.resume()
         mijiaLog("[Location] 已清除居家位置設定")
+        checkCurrentStatus()  // 可能仍限定指定 Wi-Fi
     }
 
     // MARK: - 網路狀態監控 (NWPathMonitor)
@@ -325,7 +326,13 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
             return
         }
 
-        // 2. 檢查 CoreLocation 經緯度距離
+        // 2. 沒有座標時以閘道判斷；查不到閘道 (斷網、剛喚醒) 就維持原狀
+        if homeCoordinate == nil {
+            if gateway.mac != nil { updateHomeState(isHome: false, reason: "未連線至居家網路閘道") }
+            return
+        }
+
+        // 3. 檢查 CoreLocation 經緯度距離
         checkCurrentLocationDistance()
     }
 
@@ -353,11 +360,18 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
             mijiaLog("[LocationGatekeeper] 狀態切換 -> 離家: \(reason)")
             bluetoothManager?.suspend(reason: reason)
             delegate?.locationGatekeeperDidChangeState(isHome: false, reason: reason)
+        } else if !isHome {
+            bluetoothManager?.suspend(reason: reason)  // 初始化時的判斷早於藍牙管理員，那次停機沒有送到
         }
     }
 
     // MARK: - 輔助工具：獲取 Gateway IP 與 MAC
-    func getCurrentGatewayInfo() -> (ip: String?, mac: String?) {
+    /// 測試時可換成虛構的路由器
+    var readGateway: () -> (ip: String?, mac: String?) = LocationGatekeeper.systemGateway
+
+    func getCurrentGatewayInfo() -> (ip: String?, mac: String?) { readGateway() }
+
+    private static func systemGateway() -> (ip: String?, mac: String?) {
         let pipe = Pipe()
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/sbin/route")
@@ -407,9 +421,7 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let loc = locations.last else { return }
         self.lastKnownLocation = loc
-        if isEnabled {
-            checkCurrentLocationDistance()
-        }
+        checkCurrentStatus()  // 指定 Wi-Fi 與居家閘道優先於座標
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {

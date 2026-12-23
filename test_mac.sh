@@ -26,3 +26,13 @@ SWIFTC="${SWIFTC:-swiftc}"
     -o "$OUT"
 
 "$OUT"
+
+# 居家感應用到 CoreLocation / CoreWLAN，只有 macOS 能編譯
+if [ "$(uname)" = Darwin ]; then
+    "$SWIFTC" -module-cache-path "${TMPDIR:-/tmp}/clang_cache" \
+        Sources/LocationGatekeeper.swift \
+        Tests/Gatekeeper/Stubs.swift \
+        Tests/Gatekeeper/main.swift \
+        -o "$OUT-gatekeeper"
+    CFFIXED_USER_HOME="${TMPDIR:-/tmp}" "$OUT-gatekeeper"  # 偏好設定不寫進使用者的資料夾
+fi
