@@ -81,6 +81,14 @@ class CompactTests(unittest.TestCase):
         self.assertEqual(out[1:], [pt(86400, 25), pt(86400 - 300, 26)])  # 最近 30 天完整保留
         self.assertEqual(dh.compact(out, now, 90), out)  # 重複壓縮結果不變
 
+    def test_rolling_compaction_keeps_the_hourly_mean(self):
+        # 每次新增讀數都會壓縮一次：同一小時陸續超過 30 天，結果仍要是整小時的平均，不能偏向後面的讀數
+        base = 3600 * 3000.0
+        points = [HistoryPoint(base + i * 300, float(i), 50.0, 3.0, 90) for i in range(12)]
+        for step in range(14):
+            points = dh.compact(points, base + 30 * 86400 + step * 300, 90)
+        self.assertEqual([p.temperature for p in points], [5.5])
+
 
 class FillTests(unittest.TestCase):
     NOW = 1_000_000.0

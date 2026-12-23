@@ -76,7 +76,8 @@ def real_end(record: HourlyRecord, device_now: int, now: float) -> float:
 def compact(points: Sequence[HistoryPoint], now: float, retention: int) -> List[HistoryPoint]:
     """清掉超過保存天數的資料；超過 30 天的合併成每小時一筆 (放在該小時中間，數值取平均)。重複執行結果不變。"""
     cutoff = now - retention * 86400
-    detail_start = now - DETAIL_DAYS * 86400
+    # 對齊整點：整個小時都超過 30 天才合併，否則每 5 分鐘併一筆，平均會偏向後面的讀數
+    detail_start = (now // 3600 - DETAIL_DAYS * 24) * 3600
     result: List[HistoryPoint] = []
     bucket: List[HistoryPoint] = []
     bucket_hour = None

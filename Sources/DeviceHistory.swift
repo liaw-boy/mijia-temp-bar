@@ -57,7 +57,8 @@ enum DeviceHistory {
     /// 清掉超過保存天數的資料；超過 30 天的合併成每小時一筆 (放在該小時中間，數值取平均)。重複執行結果不變
     static func compact(_ points: [HistoryPoint], now: Date, retentionDays: Int) -> [HistoryPoint] {
         let cutoff = now.addingTimeInterval(-Double(retentionDays) * 86400)
-        let detailStart = now.addingTimeInterval(-Double(detailDays) * 86400)
+        // 對齊整點：整個小時都超過 30 天才合併，否則每 5 分鐘併一筆，平均會偏向後面的讀數
+        let detailStart = Date(timeIntervalSince1970: ((now.timeIntervalSince1970 / 3600).rounded(.down) - Double(detailDays) * 24) * 3600)
         var result: [HistoryPoint] = []
         var bucket: [HistoryPoint] = []
         var bucketHour = Int.min

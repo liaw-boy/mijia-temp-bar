@@ -433,6 +433,10 @@ do {
     check(compacted[0].temperature == 21 && compacted[0].timestamp == base.addingTimeInterval(-40 * 86400 + 1800), "合併後放在該小時中間並取平均")
     check(Array(compacted[1...]) == [pt(86400, 25), pt(86400 - 300, 26)], "最近 30 天完整保留")
     check(DeviceHistory.compact(compacted, now: base, retentionDays: 90) == compacted, "重複壓縮結果不變")
+    // 每次新增讀數都會壓縮一次：同一小時陸續超過 30 天，結果仍要是整小時的平均 (0…11 的平均 5.5)，不能偏向後面的讀數
+    var rolling = (0..<12).map { pt(30 * 86400 - Double($0) * 300, Double($0)) }
+    for step in 0...13 { rolling = DeviceHistory.compact(rolling, now: base.addingTimeInterval(Double(step) * 300), retentionDays: 90) }
+    check(rolling.map(\.temperature) == [5.5], "逐步壓縮的平均與一次壓縮相同")
     check(DeviceHistory.startIndex(total: 0, stored: 0, since: now, now: now) == nil, "裝置沒有紀錄")
     check(DeviceHistory.recordIndex(hex("05000000201C0000FD00FFF1FF28")) == 5, "數值不合理仍取得 index")
 
