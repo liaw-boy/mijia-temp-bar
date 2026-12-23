@@ -26,6 +26,7 @@ SWIFTC="${SWIFTC:-swiftc}"
     -o "$OUT"
 
 "$OUT"
+"$OUT" -AppleLocale zh_TW@calendar=roc  # 系統改用民國曆時結果要一樣
 
 # 居家感應與藍牙流程用到 CoreLocation / CoreWLAN / CoreBluetooth，只有 macOS 能編譯
 if [ "$(uname)" = Darwin ]; then

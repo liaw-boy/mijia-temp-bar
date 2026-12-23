@@ -492,6 +492,19 @@ do {
     }
 }
 
+// CSV 匯出：系統用民國曆等其他曆法時，日期仍要是西元 (test_mac.sh 會以民國曆再跑一次)
+do {
+    let history = HistoryManager(storageURL: testRoot.appendingPathComponent("csv/history.json"))
+    history.addPoint(temp: 24.5, hum: 50, volt: 3, battery: 90)
+    let file = testRoot.appendingPathComponent("export.csv")
+    try history.exportCSV(to: file)
+    let row = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")[1]
+    let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+    check(row.hasPrefix("\(year)-") && row.hasSuffix(",24.50,50.0,3.000,90"), "CSV 日期為西元：\(row)")
+} catch {
+    check(false, "CSV 匯出失敗：\(error)")
+}
+
 try? FileManager.default.removeItem(at: testRoot)
 print("通過 \(passed) 項，失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

@@ -69,10 +69,15 @@ final class HistoryManager {
     }
 
     private func saveHistory() {
-        guard !readOnly, let data = try? JSONEncoder().encode(points) else { return }
-        try? FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(),
-                                                 withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        try? data.write(to: storageURL, options: .atomic)
+        guard !readOnly else { return }
+        do {
+            let data = try JSONEncoder().encode(points)
+            try FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try data.write(to: storageURL, options: .atomic)
+        } catch {
+            mijiaLog("無法寫入歷史檔 \(storageURL.lastPathComponent)：\(error.localizedDescription)")
+        }
     }
 
     private func loadHistory() {
@@ -129,6 +134,7 @@ final class HistoryManager {
     func exportCSV(to url: URL) throws {
         var csv = "時間,溫度 (°C),濕度 (%),電壓 (V),電量百分比 (%)\n"
         let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")  // 固定西元年與 24 小時制，不隨系統曆法改變
         df.dateFormat = "yyyy-MM-dd HH:mm:ss"
 
         for p in points {
