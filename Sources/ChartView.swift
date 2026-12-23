@@ -19,6 +19,9 @@ final class ChartView: NSView {
         didSet { applyRange() }
     }
 
+    /// 兩筆相隔超過這麼久就不連線
+    var maxGap = DeviceHistory.hourlyGapThreshold
+
     private var allPoints: [HistoryPoint] = []
     private var points: [HistoryPoint] = []
     private var endTime = Date()  // 圖表右端，繪製與滑鼠共用
@@ -230,13 +233,11 @@ final class ChartView: NSView {
             coordsH.append(CGPoint(x: x, y: yH))
             coordsB.append(CGPoint(x: x, y: yB))
         }
-        coordsT = ChartSampling.thin(coordsT)
-        coordsH = ChartSampling.thin(coordsH)
-        coordsB = ChartSampling.thin(coordsB)
+        let segments = ChartSampling.segments(points.map(\.timestamp), maxGap: maxGap)
 
         // 3. 主折線 (三條線疊在一起，不鋪底色才看得清楚) 與線尾的最後一筆讀數
         for (coords, color) in [(coordsB, batColor), (coordsH, humColor), (coordsT, tempColor)] {
-            drawConnectedLine(coords: coords, color: color, in: ctx)
+            for s in segments { drawConnectedLine(coords: ChartSampling.thin(Array(coords[s])), color: color, in: ctx) }
             if let last = coords.last { drawDot(at: last, color: color, in: ctx) }
         }
 
@@ -324,11 +325,14 @@ final class ChartView: NSView {
             let y = graphRect.minY + CGFloat((val - minVal) / (maxVal - minVal)) * graphRect.height
             coords.append(CGPoint(x: x, y: y))
         }
-        coords = ChartSampling.thin(coords)
 
         // 3. 漸層區域與主線
-        drawGradientArea(coords: coords, minY: graphRect.minY, color: mainColor, in: ctx)
-        drawConnectedLine(coords: coords, color: mainColor, in: ctx)
+        let top = coords.map(\.y).max() ?? graphRect.minY
+        for s in ChartSampling.segments(points.map(\.timestamp), maxGap: maxGap) {
+            let part = ChartSampling.thin(Array(coords[s]))
+            drawGradientArea(coords: part, minY: graphRect.minY, maxY: top, color: mainColor, in: ctx)
+            drawConnectedLine(coords: part, color: mainColor, in: ctx)
+        }
         if let last = coords.last { drawDot(at: last, color: mainColor, in: ctx) }
 
         // 4. 懸停提示
@@ -383,17 +387,17 @@ final class ChartView: NSView {
     }
 
     private func drawConnectedLine(coords: [CGPoint], color: NSColor, in ctx: CGContext) {
-        guard coords.count >= 2 else { return }
+        guard let first = coords.first else { return }
 
         let path = CGMutablePath()
-        path.move(to: coords[0])
-        for pt in coords.dropFirst() {
+        path.move(to: first)
+        for pt in coords.count == 1 ? coords[...] : coords.dropFirst() {  // 前後都中斷的單筆畫成小圓點
             path.addLine(to: pt)
         }
 
         ctx.saveGState()
         ctx.setStrokeColor(color.cgColor)
-        ctx.setLineWidth(2.0)
+        ctx.setLineWidth(coords.count == 1 ? 4.0 : 2.0)
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
         ctx.addPath(path)
@@ -401,7 +405,7 @@ final class ChartView: NSView {
         ctx.restoreGState()
     }
 
-    private func drawGradientArea(coords: [CGPoint], minY: CGFloat, color: NSColor, in ctx: CGContext) {
+    private func drawGradientArea(coords: [CGPoint], minY: CGFloat, maxY: CGFloat, color: NSColor, in ctx: CGContext) {
         guard coords.count >= 2, let first = coords.first, let last = coords.last else { return }
 
         // 多邊形嚴格封閉：底角 -> 沿折線 -> 右底角 -> 閉合
@@ -422,7 +426,7 @@ final class ChartView: NSView {
         if let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0.0, 1.0]) {
             ctx.drawLinearGradient(
                 gradient,
-                start: CGPoint(x: coords[0].x, y: coords.map(\.y).max() ?? minY),
+                start: CGPoint(x: coords[0].x, y: maxY),
                 end: CGPoint(x: coords[0].x, y: minY),
                 options: []
             )

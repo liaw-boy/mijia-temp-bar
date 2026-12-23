@@ -10,6 +10,13 @@ enum ChartSampling {
         return (times[..<end].firstIndex { $0 >= cutoff } ?? end)..<end
     }
 
+    /// 相隔超過 maxGap 就斷開，避免用直線連過沒有資料的時段；times 由舊到新
+    static func segments(_ times: [Date], maxGap: TimeInterval) -> [Range<Int>] {
+        guard !times.isEmpty else { return [] }
+        let cuts = times.indices.dropFirst().filter { times[$0].timeIntervalSince(times[$0 - 1]) > maxGap }
+        return zip([0] + cuts, cuts + [times.count]).map { $0..<$1 }
+    }
+
     /// 畫折線前的精簡：每 1pt 寬只留第一、最低、最高與最後一點 (尖峰不會消失)。coords 的 x 必須由小到大
     static func thin(_ coords: [CGPoint]) -> [CGPoint] {
         var result: [CGPoint] = []

@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "Sources/ChartView.swift": {
-    "mtime": 1798036087.9546852,
-    "seen": 1798036126.794219,
-    "ast_hash": "79d24ef74e7a390fd8bc747ded45073a",
+    "mtime": 1798037011.0937998,
+    "seen": 1798037183.6309912,
+    "ast_hash": "2371daf75aeabe0c4b47c65ad1e58cd8",
     "semantic_hash": ""
   },
   "Sources/DashboardSettingsPane.swift": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "Sources/DashboardWindowController.swift": {
-    "mtime": 1798010209.588338,
-    "seen": 1798010243.49426,
-    "ast_hash": "0ed6307fee63d1ddc87dc56cbe6ad6c7",
+    "mtime": 1798037132.9156997,
+    "seen": 1798037183.630993,
+    "ast_hash": "51144ff03e5d13bae05994fc83662612",
     "semantic_hash": ""
   },
   "Sources/DeviceDiscovery.swift": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "Sources/DeviceHistory.swift": {
-    "mtime": 1794735088.2589214,
-    "seen": 1796615288.027445,
-    "ast_hash": "5d5273fe15096654f1506ec4becd8edc",
+    "mtime": 1798037140.35969,
+    "seen": 1798037183.6309938,
+    "ast_hash": "5026028ab33c5cce6cae2ece00fb8c41",
     "semantic_hash": ""
   },
   "Sources/DeviceMenuBuilder.swift": {
@@ -186,15 +186,15 @@
     "semantic_hash": ""
   },
   "Tests/main.swift": {
-    "mtime": 1798036087.9556384,
-    "seen": 1798036126.794239,
-    "ast_hash": "77317eee3042c2cfe49899ecf3b6b4d1",
+    "mtime": 1798037132.9160151,
+    "seen": 1798037183.6310122,
+    "ast_hash": "30f966b8b432bc422c380ff153b6e840",
     "semantic_hash": ""
   },
   "bundle.sh": {
-    "mtime": 1798010244.9520524,
-    "seen": 1798035788.73124,
-    "ast_hash": "ac50499b1df13e8c2402f04dd3702e47",
+    "mtime": 1798037011.0989342,
+    "seen": 1798037183.6310132,
+    "ast_hash": "9d889b0c671967db0c7f3080d169e05b",
     "semantic_hash": ""
   },
   "generate_icon.swift": {
@@ -480,9 +480,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798010244.9553285,
-    "seen": 1798035788.731282,
-    "ast_hash": "4060ad22e63642d369403d679a842594",
+    "mtime": 1798037011.0997694,
+    "seen": 1798037183.631053,
+    "ast_hash": "21a146bcb25bd156f77b83a35754e839",
     "semantic_hash": ""
   },
   "linux/README.md": {
@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "Sources/ChartSampling.swift": {
-    "mtime": 1798036087.951378,
-    "seen": 1798036126.7942169,
-    "ast_hash": "5e655221827f42743376b47953cab64f",
+    "mtime": 1798037011.0931213,
+    "seen": 1798037183.63099,
+    "ast_hash": "265733cd7d06346621152b5fa65a4e05",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/chart_sampling.py": {

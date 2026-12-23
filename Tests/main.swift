@@ -440,6 +440,25 @@ do {
     check(visible([-72], day).isEmpty && visible([], day).isEmpty, "只有未來的讀數或沒有資料")
 }
 
+// MARK: - 折線圖中斷處
+do {
+    func split(_ hours: [Double], _ gap: TimeInterval = DeviceHistory.hourlyGapThreshold) -> [Range<Int>] {
+        ChartSampling.segments(hours.map { Date(timeIntervalSince1970: $0 * 3600) }, maxGap: gap)
+    }
+    check(split([0, 1, 2.9, 4]) == [0..<4], "每小時一筆不算中斷")
+    check(split([0, 1, 6, 7, 20]) == [0..<2, 2..<4, 4..<5], "空白處斷開，單筆自成一段")
+    let now = Date(timeIntervalSince1970: 1_700_000_000)
+    let intervals: [TimeInterval] = [300, 3600, 7205, 9000, 43200]  // 7205：設 2 小時，加上連線耗時
+    for interval in intervals {
+        let raw = (0..<400).map { i in
+            HistoryPoint(timestamp: now.addingTimeInterval(-60 * 86400 + Double(i) * interval), temperature: 24, humidity: 50, voltage: 3, batteryPercent: 90)
+        }
+        let times = DeviceHistory.compact(raw, now: now, retentionDays: 365).map(\.timestamp)
+        check(ChartSampling.segments(times, maxGap: DeviceHistory.chartGap(interval: interval)).count == 1, "更新間隔 \(Int(interval)) 秒：壓縮後照樣連線")
+    }
+    check(split([]).isEmpty && split([5]) == [0..<1], "沒有資料或只有一筆")
+}
+
 // MARK: - 折線圖座標精簡
 do {
     func xy(_ points: [CGPoint]) -> [[Double]] { points.map { [Double($0.x), Double($0.y)] } }

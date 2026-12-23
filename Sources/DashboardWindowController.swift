@@ -508,6 +508,7 @@ final class DashboardWindowController: NSWindowController {
     }
 
     func reloadData() {
+        chartView.maxGap = DeviceHistory.chartGap(interval: UserDefaults.standard.double(forKey: "RefreshIntervalSeconds"))
         chartView.updatePoints(selectedHistory?.points ?? [])
     }
 

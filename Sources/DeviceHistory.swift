@@ -14,6 +14,10 @@ struct HourlyRecord: Equatable {
 enum DeviceHistory {
     /// 兩筆讀數相隔超過這麼久才算空白 (平常每次連線只讀當下數值，省電)
     static let gapThreshold: TimeInterval = 65 * 60
+    /// 每小時一筆的資料 (壓縮後或裝置歷史) 相隔超過這麼久才算空白
+    static let hourlyGapThreshold: TimeInterval = 2 * 3600 + 600
+    /// 圖表上兩筆相隔多久算中斷：壓縮會把讀數移到該小時中間，間距最多比更新間隔多近 1 小時
+    static func chartGap(interval: TimeInterval) -> TimeInterval { max(hourlyGapThreshold, interval + 3600 + 600) }
     /// 歷史保存天數的選項 (第一個為預設)；補空白的範圍也跟著這個天數
     static let retentionOptions = [30, 90, 180, 365]
     /// 最近這麼多天完整保留，更舊的每小時留一筆 (控制檔案大小與寫入量)
@@ -35,7 +39,7 @@ enum DeviceHistory {
         let detailStart = now.addingTimeInterval(-Double(detailDays) * 86400)
         var prev = max(now.addingTimeInterval(-Double(retentionDays) * 86400), coveredUntil ?? .distantPast)
         for t in points where t > prev {
-            let threshold = t <= detailStart ? 2 * 3600 + 600 : max(gapThreshold, interval + 600)
+            let threshold = t <= detailStart ? hourlyGapThreshold : max(gapThreshold, interval + 600)
             if t.timeIntervalSince(prev) > threshold { return prev }
             prev = t
         }
