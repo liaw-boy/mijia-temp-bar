@@ -145,7 +145,6 @@ final class StatusBarController: NSObject {
             self?.popover.performClose(nil)
         }
         popover.animates = true
-        popover.appearance = NSAppearance(named: .darkAqua)
     }
 
     // MARK: - 狀態列點擊
@@ -171,6 +170,7 @@ final class StatusBarController: NSObject {
         dashboardController?.updatePresenceStatus()
         dashboardController?.switchTab(tab)
         NSApp.activate(ignoringOtherApps: true)
+        popover.appearance = NSApp.effectiveAppearance  // 跟系統深淺；不指定會跟著狀態列，配深色桌布時一直是深的
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         popoverAnchorWidth = button.bounds.width

@@ -42,7 +42,7 @@ gatekeeper.checkCurrentStatus()
 dashboard.updatePresenceStatus()
 let badge = dashboard.presenceStatusBadge!
 check(badge.stringValue.contains("停機"), "離家時寫明停機")
-check(badge.textColor!.redComponent > badge.textColor!.greenComponent, "停機用橘色")
+check(badge.textColor == .statusAttention, "停機用橘色")
 
 // 狀態更新只改文字，不重建按鈕 (重建會讓鍵盤與 VoiceOver 的焦點消失)
 func rowButtons() -> [NSView] { descendants(dashboard.deviceCard!).filter { $0 is NSButton } }
@@ -101,6 +101,26 @@ for app in [NSAppearance.Name.aqua, .darkAqua] {
     check(brightness(of: image, on: .aqua) < 0.3, "淺色狀態列用深色數字 (App: \(app.rawValue))")
 }
 NSApp.appearance = nil
+
+// 深淺兩種外觀下，文字對兩種底色的對比都要有 4.5:1
+func luminance(_ color: NSColor) -> CGFloat {
+    let c = color.usingColorSpace(.sRGB)!
+    func linear(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+    return 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722 * linear(c.blueComponent)
+}
+let inks: [(String, NSColor)] = [("溫度", .metricTemperature), ("濕度", .metricHumidity), ("電量", .metricBattery), ("低電量", .metricWarning),
+                                 ("注意", .statusAttention), ("主要文字", .textPrimary), ("次要文字", .textSecondary)]
+for look in [NSAppearance.Name.aqua, .darkAqua] {
+    NSAppearance(named: look)!.performAsCurrentDrawingAppearance {
+        for (name, ink) in inks {
+            for paper in [NSColor.pageFill, .metricSurface] {
+                let (x, y) = (luminance(ink), luminance(paper))
+                let ratio = (max(x, y) + 0.05) / (min(x, y) + 0.05)
+                check(ratio >= 4.5, "\(name)對比 \(ratio) (\(look.rawValue))")
+            }
+        }
+    }
+}
 
 print("介面狀態測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

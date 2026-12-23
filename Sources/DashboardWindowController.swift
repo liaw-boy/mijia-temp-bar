@@ -115,16 +115,12 @@ final class DashboardWindowController: NSWindowController {
     private func setupUI() {
         guard let win = window else { return }
 
-        // 底層深色霧面毛玻璃效果
-        let visualEffect = NSVisualEffectView(frame: win.contentView!.bounds)
-        visualEffect.autoresizingMask = [.width, .height]
-        visualEffect.material = .hudWindow
-        visualEffect.blendingMode = .withinWindow
-        visualEffect.state = .active
-        win.contentView = visualEffect
+        let page = PageView(frame: win.contentView!.bounds)
+        page.autoresizingMask = [.width, .height]
+        win.contentView = page
 
         mainContainer = NSView(frame: NSRect(x: 20, y: 15, width: 710, height: 595))
-        visualEffect.addSubview(mainContainer)
+        page.addSubview(mainContainer)
 
         setupHeaderBar()
         setupDashboardView()
@@ -161,15 +157,15 @@ final class DashboardWindowController: NSWindowController {
 
         modelBadgeLabel = NSTextField(labelWithString: "LYWSD03MMC")
         modelBadgeLabel.frame = NSRect(x: 210, y: 26, width: 85, height: 16)
-        modelBadgeLabel.font = NSFont.monospacedSystemFont(ofSize: 10, weight: .semibold)
-        modelBadgeLabel.textColor = NSColor(red: 0.35, green: 0.75, blue: 1.0, alpha: 1.0)
+        modelBadgeLabel.font = NSFont.systemFont(ofSize: 10, weight: .semibold)
+        modelBadgeLabel.textColor = .metricHumidity
         headerBar.addSubview(modelBadgeLabel)
 
         statusDotLabel = NSTextField(labelWithString: "● 連線正常 (省電輪詢模式)")
         statusDotLabel.frame = NSRect(x: 58, y: 5, width: 190, height: 16)
         statusDotLabel.lineBreakMode = .byTruncatingTail  // 完整文字在 tooltip
         statusDotLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
-        statusDotLabel.textColor = NSColor(red: 0.25, green: 0.88, blue: 0.50, alpha: 1.0)
+        statusDotLabel.textColor = .metricBattery
         headerBar.addSubview(statusDotLabel)
 
         // 中央頂部切換導覽分頁 (數據圖表 vs 偏好設定)
@@ -188,7 +184,7 @@ final class DashboardWindowController: NSWindowController {
         lastUpdateLabel.frame = NSRect(x: 478, y: 16, width: 230, height: 16)
         lastUpdateLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         lastUpdateLabel.alignment = .right
-        lastUpdateLabel.textColor = NSColor(white: 0.55, alpha: 1.0)
+        lastUpdateLabel.textColor = .textSecondary
         headerBar.addSubview(lastUpdateLabel)
     }
 
@@ -282,23 +278,18 @@ final class DashboardWindowController: NSWindowController {
         x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat,
         category: String
     ) -> (NSView, NSTextField, NSTextField, MetricTrackView) {
-        let card = NSView(frame: NSRect(x: x, y: y, width: w, height: h))
-        card.wantsLayer = true
-        card.layer?.cornerRadius = 12
-        card.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.05).cgColor
-        card.layer?.borderWidth = 1.0
-        card.layer?.borderColor = NSColor(white: 1.0, alpha: 0.08).cgColor
+        let card = CardView(frame: NSRect(x: x, y: y, width: w, height: h))
 
         let headerLabel = NSTextField(labelWithString: category)
         headerLabel.frame = NSRect(x: 14, y: h - 24, width: w - 28, height: 16)
         headerLabel.font = NSFont.systemFont(ofSize: 12, weight: .medium)
-        headerLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
+        headerLabel.textColor = .textSecondary
         card.addSubview(headerLabel)
 
         let valLabel = NSTextField(labelWithString: "--")
         valLabel.frame = NSRect(x: 12, y: 35, width: w - 24, height: 38)
         valLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 30, weight: .semibold)
-        valLabel.textColor = .white
+        valLabel.textColor = .textPrimary
         card.addSubview(valLabel)
 
         let track = MetricTrackView(frame: NSRect(x: 10, y: 26, width: w - 20, height: 12))  // 軌道內縮後與文字左緣對齊
@@ -307,19 +298,19 @@ final class DashboardWindowController: NSWindowController {
         let subLabel = NSTextField(labelWithString: "載入中...")
         subLabel.frame = NSRect(x: 14, y: 8, width: w - 28, height: 16)
         subLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
-        subLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
+        subLabel.textColor = .textSecondary
         card.addSubview(subLabel)
 
         return (card, valLabel, subLabel, track)
     }
 
     /// 大數字配小一號的單位
-    private func setValue(_ label: NSTextField, _ number: String, unit: String, color: NSColor = .white) {
+    private func setValue(_ label: NSTextField, _ number: String, unit: String, color: NSColor = .textPrimary) {
         let text = NSMutableAttributedString(string: number, attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 30, weight: .semibold), .foregroundColor: color
         ])
         text.append(NSAttributedString(string: " " + unit, attributes: [
-            .font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor(white: 0.70, alpha: 1.0)
+            .font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor.textSecondary
         ]))
         label.attributedStringValue = text
     }
@@ -441,9 +432,9 @@ final class DashboardWindowController: NSWindowController {
         statusDotLabel.stringValue = "● \(text)"
         statusDotLabel.toolTip = text
         switch reachable {
-        case true?: statusDotLabel.textColor = NSColor(red: 0.25, green: 0.88, blue: 0.50, alpha: 1.0)
-        case false?: statusDotLabel.textColor = NSColor(red: 1.0, green: 0.65, blue: 0.20, alpha: 1.0)
-        case nil: statusDotLabel.textColor = NSColor(red: 0.35, green: 0.75, blue: 1.0, alpha: 1.0)
+        case true?: statusDotLabel.textColor = .metricBattery
+        case false?: statusDotLabel.textColor = .statusAttention
+        case nil: statusDotLabel.textColor = .metricHumidity
         }
     }
 
@@ -455,11 +446,11 @@ final class DashboardWindowController: NSWindowController {
     private func showEmpty() {
         for label in [tempValueLabel, humValueLabel, batValueLabel] {
             label?.stringValue = "--"
-            label?.textColor = .white
+            label?.textColor = .textPrimary
         }
         for label in [tempSubLabel, humSubLabel, batSubLabel] { label?.stringValue = "尚無數據" }
-        batSubLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
-        for track in [tempTrack, humTrack, batTrack] { track?.show(color: .white, band: nil) }
+        batSubLabel.textColor = .textSecondary
+        for track in [tempTrack, humTrack, batTrack] { track?.show(color: .textSecondary, band: nil) }
         deviceView.temperature = nil
         deviceView.humidity = nil
         deviceView.batteryPercent = nil
@@ -469,9 +460,9 @@ final class DashboardWindowController: NSWindowController {
 
     /// outdated：連不到裝置，數字是上次讀到的；調暗並寫明多久以前，免得被當成現在的讀數
     private func showReading(_ r: SensorReading, outdated: Bool) {
-        let valueColor = outdated ? NSColor(white: 0.55, alpha: 1.0) : .white
+        let valueColor: NSColor = outdated ? .textSecondary : .textPrimary
         let age = DisplayRules.ageText(since: r.lastUpdated)
-        func trackColor(_ color: NSColor) -> NSColor { outdated ? NSColor(white: 0.55, alpha: 1.0) : color }
+        func trackColor(_ color: NSColor) -> NSColor { outdated ? .textSecondary : color }
         setValue(tempValueLabel, String(format: "%.1f", r.temperature), unit: "°C", color: valueColor)
         if let range = selectedHistory?.todayTemperatureRange() {
             tempSubLabel.stringValue = String(format: "今日 %.1f° ~ %.1f°", range.min, range.max)
@@ -495,7 +486,7 @@ final class DashboardWindowController: NSWindowController {
             batSubLabel.textColor = .metricWarning
         } else {
             batSubLabel.stringValue = String(format: "%.3f V · 正常", r.voltage)
-            batSubLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
+            batSubLabel.textColor = .textSecondary
         }
 
         deviceView.temperature = r.temperature

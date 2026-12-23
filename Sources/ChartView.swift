@@ -7,7 +7,7 @@ enum ChartDataType: Int {
     case voltage = 3
 }
 
-final class ChartView: NSView {
+final class ChartView: CardView {
     var dataType: ChartDataType = .overview {
         didSet {
             needsDisplay = true
@@ -24,20 +24,6 @@ final class ChartView: NSView {
     private var trackingArea: NSTrackingArea?
     private var hoveredPoint: HistoryPoint?
     private var hoveredPointCoord: CGPoint?
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        wantsLayer = true
-        layer?.cornerRadius = 12
-        layer?.masksToBounds = true
-        layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.05).cgColor  // 與指標卡片同一種底
-        layer?.borderColor = NSColor(white: 1.0, alpha: 0.08).cgColor
-        layer?.borderWidth = 1.0
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
 
     func updatePoints(_ newPoints: [HistoryPoint]) {
         allPoints = newPoints
@@ -134,7 +120,7 @@ final class ChartView: NSView {
             let emptyMsg = "尚無採樣數據，設備連線後將自動繪製..." as NSString
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: 13, weight: .medium),
-                .foregroundColor: NSColor(white: 0.5, alpha: 1.0)
+                .foregroundColor: NSColor.textSecondary
             ]
             let size = emptyMsg.size(withAttributes: attrs)
             emptyMsg.draw(at: NSPoint(x: (b.width - size.width) / 2, y: (b.height - size.height) / 2), withAttributes: attrs)
@@ -159,7 +145,7 @@ final class ChartView: NSView {
     private func drawXAxisLabels(in ctx: CGContext, graphRect: NSRect, startTime: Date, endTime: Date, totalSpan: TimeInterval) {
         let labelAttrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
-            .foregroundColor: NSColor(white: 0.65, alpha: 1.0)
+            .foregroundColor: NSColor.textSecondary
         ]
         let df = DateFormatter()
 
@@ -251,7 +237,7 @@ final class ChartView: NSView {
         // 4. 圖例：色點加中性文字
         let legendAttrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 12, weight: .medium),
-            .foregroundColor: NSColor(white: 0.85, alpha: 1.0)
+            .foregroundColor: NSColor.textPrimary
         ]
         var legendX = graphRect.minX
         for (title, color) in [("溫度 (°C)", tempColor), ("濕度 (%)", humColor), ("電量 (%)", batColor)] {
@@ -334,8 +320,8 @@ final class ChartView: NSView {
         }
         coords = ChartSampling.thin(coords)
 
-        // 3. 漸層區域與主線
-        drawGradientArea(coords: coords, minY: graphRect.minY, color: mainColor, in: ctx)
+        // 3. 單色底與主線
+        drawFilledArea(coords: coords, minY: graphRect.minY, color: mainColor, in: ctx)
         drawConnectedLine(coords: coords, color: mainColor, in: ctx)
         if let last = coords.last { drawDot(at: last, color: mainColor, in: ctx) }
 
@@ -372,9 +358,9 @@ final class ChartView: NSView {
         }
     }
 
-    // MARK: - 精確折線與漸層渲染 (嚴格保證無自交或三角形黑塊 Bug)
+    // MARK: - 精確折線與底色 (嚴格保證無自交或三角形黑塊 Bug)
     private func drawGridLine(y: CGFloat, graphRect: NSRect, in ctx: CGContext) {
-        ctx.setStrokeColor(NSColor(white: 1.0, alpha: 0.08).cgColor)
+        ctx.setStrokeColor(NSColor.hairline.cgColor)
         ctx.setLineWidth(1.0)
         ctx.move(to: CGPoint(x: graphRect.minX, y: y))
         ctx.addLine(to: CGPoint(x: graphRect.maxX, y: y))
@@ -384,7 +370,7 @@ final class ChartView: NSView {
     private func drawAxisLabel(_ text: String, rightAt right: CGFloat? = nil, leftAt left: CGFloat = 0, y: CGFloat) {
         let attrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
-            .foregroundColor: NSColor(white: 0.65, alpha: 1.0)
+            .foregroundColor: NSColor.textSecondary
         ]
         let size = text.size(withAttributes: attrs)
         text.draw(at: NSPoint(x: right.map { $0 - size.width } ?? left, y: y - size.height / 2), withAttributes: attrs)
@@ -409,7 +395,7 @@ final class ChartView: NSView {
         ctx.restoreGState()
     }
 
-    private func drawGradientArea(coords: [CGPoint], minY: CGFloat, color: NSColor, in ctx: CGContext) {
+    private func drawFilledArea(coords: [CGPoint], minY: CGFloat, color: NSColor, in ctx: CGContext) {
         guard coords.count >= 2, let first = coords.first, let last = coords.last else { return }
 
         // 多邊形嚴格封閉：底角 -> 沿折線 -> 右底角 -> 閉合
@@ -423,23 +409,13 @@ final class ChartView: NSView {
 
         ctx.saveGState()
         ctx.addPath(areaPath)
-        ctx.clip()
-
-        let colors = [color.withAlphaComponent(0.22).cgColor, color.withAlphaComponent(0.0).cgColor] as CFArray  // 靠近線最濃，到底部淡出
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
-        if let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0.0, 1.0]) {
-            ctx.drawLinearGradient(
-                gradient,
-                start: CGPoint(x: coords[0].x, y: coords.map(\.y).max() ?? minY),
-                end: CGPoint(x: coords[0].x, y: minY),
-                options: []
-            )
-        }
+        ctx.setFillColor(color.withAlphaComponent(0.12).cgColor)
+        ctx.fillPath()
         ctx.restoreGState()
     }
 
     private func drawCrosshair(x: CGFloat, graphRect: NSRect, in ctx: CGContext) {
-        ctx.setStrokeColor(NSColor(white: 1.0, alpha: 0.35).cgColor)
+        ctx.setStrokeColor(NSColor.textSecondary.cgColor)
         ctx.setLineWidth(1.0)
         ctx.move(to: CGPoint(x: x, y: graphRect.minY))
         ctx.addLine(to: CGPoint(x: x, y: graphRect.maxY))
@@ -456,7 +432,7 @@ final class ChartView: NSView {
     private func drawHUDTooltip(text: String, at point: CGPoint, graphRect: NSRect, in ctx: CGContext) {
         let attrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .semibold),
-            .foregroundColor: NSColor.white
+            .foregroundColor: NSColor.textPrimary
         ]
         let nsText = text as NSString
         let sz = nsText.size(withAttributes: attrs)
@@ -471,11 +447,10 @@ final class ChartView: NSView {
         let rect = NSRect(x: x, y: y, width: bubbleW, height: bubbleH)
 
         ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -2), blur: 8, color: NSColor.black.withAlphaComponent(0.6).cgColor)
         let path = NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7)
-        NSColor(white: 0.22, alpha: 0.97).setFill()
+        NSColor.pageFill.setFill()
         path.fill()
-        NSColor(white: 1.0, alpha: 0.20).setStroke()
+        NSColor.textSecondary.setStroke()
         path.lineWidth = 1.0
         path.stroke()
         ctx.restoreGState()

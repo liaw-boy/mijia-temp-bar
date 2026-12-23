@@ -23,7 +23,8 @@ private final class PaddedLabelCell: NSTextFieldCell {
 }
 
 /// 設定區塊容器：標題 + 圓角卡片，列由上往下排
-final class SettingsSection: FlippedView {
+final class SettingsSection: CardView {
+    override var isFlipped: Bool { true }
     var nextY: CGFloat = 4
     var lastCaption: NSTextField?
     var lastTitle: NSTextField?
@@ -175,11 +176,12 @@ extension DashboardWindowController {
         presenceStatusBadge.isEditable = false
         presenceStatusBadge.isSelectable = false
         presenceStatusBadge.isBordered = false
-        presenceStatusBadge.drawsBackground = false
+        presenceStatusBadge.drawsBackground = true
+        presenceStatusBadge.backgroundColor = .pageFill
         presenceStatusBadge.font = NSFont.systemFont(ofSize: 12, weight: .medium)
         presenceStatusBadge.wantsLayer = true
         presenceStatusBadge.layer?.cornerRadius = 8
-        presenceStatusBadge.layer?.borderWidth = 1.0
+        presenceStatusBadge.layer?.masksToBounds = true
         card.addSubview(presenceStatusBadge)
         card.nextY += 46
         endSection(card, at: &cursor)
@@ -200,7 +202,7 @@ extension DashboardWindowController {
         let about = NSTextField(labelWithString: "MijiaTempBar v\(version)  ·  米家藍牙溫濕度計 2 (LYWSD03MMC)  ·  github.com/liaw-boy/mijia-temp-bar")
         about.frame = NSRect(x: 16, y: cursor + 2, width: settingsWidth - 32, height: 16)
         about.font = NSFont.systemFont(ofSize: 11)
-        about.textColor = NSColor(white: 0.5, alpha: 1.0)
+        about.textColor = .textSecondary
         settingsContentView.addSubview(about)
         cursor += 28
 
@@ -211,16 +213,11 @@ extension DashboardWindowController {
         let header = NSTextField(labelWithString: title)
         header.frame = NSRect(x: 16, y: cursor, width: 300, height: 16)
         header.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
-        header.textColor = NSColor(white: 0.62, alpha: 1.0)
+        header.textColor = .textSecondary
         settingsContentView.addSubview(header)
         cursor += 22
 
         let card = SettingsSection(frame: NSRect(x: 0, y: cursor, width: settingsWidth, height: 40))
-        card.wantsLayer = true
-        card.layer?.cornerRadius = 10
-        card.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.05).cgColor
-        card.layer?.borderWidth = 1.0
-        card.layer?.borderColor = NSColor(white: 1.0, alpha: 0.08).cgColor
         settingsContentView.addSubview(card)
         return card
     }
@@ -237,9 +234,8 @@ extension DashboardWindowController {
         let inset: CGFloat = 16
         let y = card.nextY
         if card.nextY > 4 {
-            let sep = NSView(frame: NSRect(x: inset, y: y, width: settingsWidth - inset * 2, height: 1))
-            sep.wantsLayer = true
-            sep.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.08).cgColor
+            let sep = NSBox(frame: NSRect(x: inset, y: y, width: settingsWidth - inset * 2, height: 1))
+            sep.boxType = .separator
             card.addSubview(sep)
         }
 
@@ -249,14 +245,14 @@ extension DashboardWindowController {
         let titleLabel = NSTextField(labelWithString: title)
         card.lastTitle = titleLabel
         titleLabel.font = NSFont.systemFont(ofSize: 13, weight: .medium)
-        titleLabel.textColor = NSColor(white: 0.95, alpha: 1.0)
+        titleLabel.textColor = .textPrimary
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.frame = NSRect(x: inset, y: y + (caption == nil ? (rowH - 18) / 2 : 9), width: textWidth, height: 18)
         card.addSubview(titleLabel)
 
         let captionLabel = NSTextField(labelWithString: caption ?? "")
         captionLabel.font = NSFont.systemFont(ofSize: 11)
-        captionLabel.textColor = NSColor(white: 0.58, alpha: 1.0)
+        captionLabel.textColor = .textSecondary
         captionLabel.lineBreakMode = .byTruncatingTail
         captionLabel.frame = NSRect(x: inset, y: y + 28, width: textWidth, height: 16)
         captionLabel.isHidden = (caption == nil)
@@ -347,51 +343,21 @@ extension DashboardWindowController {
     func updatePresenceStatus() {
         guard presenceStatusBadge != nil else { return }
 
+        let isHome = LocationGatekeeper.shared.isInHomeArea
         if LocationGatekeeper.shared.isWiFiOnlyEnabled {
             let target = LocationGatekeeper.shared.targetWiFiSSID ?? "未指定"
-            if LocationGatekeeper.shared.isInHomeArea {
-                presenceStatusBadge.stringValue = "狀態：已連上指定 Wi-Fi [\(target)] · 藍牙輪詢正常運作中"
-                presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.10, green: 0.55, blue: 0.25, alpha: 0.35).cgColor
-                presenceStatusBadge.layer?.borderColor = NSColor(red: 0.20, green: 0.85, blue: 0.40, alpha: 0.6).cgColor
-                presenceStatusBadge.textColor = NSColor(red: 0.35, green: 0.95, blue: 0.55, alpha: 1.0)
-            } else {
-                presenceStatusBadge.stringValue = "狀態：未連線至指定 Wi-Fi [\(target)] · 已徹底休眠停機 (0 耗電)"
-                presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.60, green: 0.35, blue: 0.05, alpha: 0.35).cgColor
-                presenceStatusBadge.layer?.borderColor = NSColor(red: 0.95, green: 0.60, blue: 0.10, alpha: 0.6).cgColor
-                presenceStatusBadge.textColor = NSColor(red: 1.0, green: 0.75, blue: 0.30, alpha: 1.0)
-            }
+            presenceStatusBadge.stringValue = isHome ? "狀態：已連上指定 Wi-Fi [\(target)] · 藍牙輪詢正常運作中"
+                : "狀態：未連線至指定 Wi-Fi [\(target)] · 已徹底休眠停機 (0 耗電)"
         } else if LocationGatekeeper.shared.isEnabled {
-            let isHome = LocationGatekeeper.shared.isInHomeArea
-            if let dist = LocationGatekeeper.shared.lastKnownDistance {
-                if isHome {
-                    presenceStatusBadge.stringValue = String(format: "狀態：已在居家大範圍內 (距家約 %.0fm) · 正常運作", dist)
-                    presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.10, green: 0.55, blue: 0.25, alpha: 0.35).cgColor
-                    presenceStatusBadge.layer?.borderColor = NSColor(red: 0.20, green: 0.85, blue: 0.40, alpha: 0.6).cgColor
-                    presenceStatusBadge.textColor = NSColor(red: 0.35, green: 0.95, blue: 0.55, alpha: 1.0)
-                } else {
-                    presenceStatusBadge.stringValue = String(format: "狀態：已超出居家大範圍 (距家約 %.0fm) · 藍牙停機休眠中", dist)
-                    presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.60, green: 0.35, blue: 0.05, alpha: 0.35).cgColor
-                    presenceStatusBadge.layer?.borderColor = NSColor(red: 0.95, green: 0.60, blue: 0.10, alpha: 0.6).cgColor
-                    presenceStatusBadge.textColor = NSColor(red: 1.0, green: 0.75, blue: 0.30, alpha: 1.0)
-                }
-            } else {
-                presenceStatusBadge.stringValue = isHome ? "狀態：已在居家大範圍內 · 正常運作" : "狀態：超出居家大範圍 · 藍牙停機休眠中"
-                if isHome {
-                    presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.10, green: 0.55, blue: 0.25, alpha: 0.35).cgColor
-                    presenceStatusBadge.layer?.borderColor = NSColor(red: 0.20, green: 0.85, blue: 0.40, alpha: 0.6).cgColor
-                    presenceStatusBadge.textColor = NSColor(red: 0.35, green: 0.95, blue: 0.55, alpha: 1.0)
-                } else {
-                    presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.60, green: 0.35, blue: 0.05, alpha: 0.35).cgColor
-                    presenceStatusBadge.layer?.borderColor = NSColor(red: 0.95, green: 0.60, blue: 0.10, alpha: 0.6).cgColor
-                    presenceStatusBadge.textColor = NSColor(red: 1.0, green: 0.75, blue: 0.30, alpha: 1.0)
-                }
-            }
+            let distance = LocationGatekeeper.shared.lastKnownDistance.map { String(format: " (距家約 %.0fm)", $0) } ?? ""
+            presenceStatusBadge.stringValue = isHome ? "狀態：已在居家大範圍內\(distance) · 正常運作"
+                : "狀態：已超出居家大範圍\(distance) · 藍牙停機休眠中"
         } else {
             presenceStatusBadge.stringValue = "狀態：持續運作模式 (未開啟在席感應，固定週期輪詢)"
-            presenceStatusBadge.layer?.backgroundColor = NSColor(white: 0.20, alpha: 0.35).cgColor
-            presenceStatusBadge.layer?.borderColor = NSColor(white: 0.50, alpha: 0.4).cgColor
-            presenceStatusBadge.textColor = NSColor(white: 0.80, alpha: 1.0)
+            presenceStatusBadge.textColor = .textSecondary
+            return
         }
+        presenceStatusBadge.textColor = isHome ? .metricBattery : .statusAttention
     }
 
     // MARK: - 設定頁面動作處理
@@ -408,13 +374,13 @@ extension DashboardWindowController {
 
     /// 以目前連線的 Wi-Fi 直接綁定 (不跳額外視窗，訊息顯示在該列說明)
     @objc private func handleUseCurrentWiFi() {
-        wifiHintLabel.textColor = NSColor(white: 0.58, alpha: 1.0)
+        wifiHintLabel.textColor = .textSecondary
         wifiHintLabel.stringValue = "讀取目前 Wi-Fi 中..."
         LocationGatekeeper.shared.readCurrentSSID { [weak self] ssid, error in
             guard let self = self else { return }
             guard let ssid = ssid else {
                 self.wifiHintLabel.stringValue = error ?? "讀不到目前的 Wi-Fi"
-                self.wifiHintLabel.textColor = NSColor(red: 1.0, green: 0.65, blue: 0.20, alpha: 1.0)
+                self.wifiHintLabel.textColor = .statusAttention
                 return
             }
             self.wifiSSIDTextField.stringValue = ssid
@@ -431,7 +397,7 @@ extension DashboardWindowController {
             NSWorkspace.shared.open(url)
             return
         }
-        updateStatusLabel.textColor = NSColor(white: 0.58, alpha: 1.0)
+        updateStatusLabel.textColor = .textSecondary
         updateStatusLabel.stringValue = "檢查中..."
         updateButton.isEnabled = false
         UpdateChecker.shared.check { [weak self] status in
@@ -450,19 +416,19 @@ extension DashboardWindowController {
             availableUpdateURL = nil
             updateButton.title = "檢查更新"
             updateStatusLabel.stringValue = "已是最新版本 (\(current))。"
-            updateStatusLabel.textColor = NSColor(red: 0.25, green: 0.88, blue: 0.50, alpha: 1.0)
+            updateStatusLabel.textColor = .metricBattery
             topSegmentedControl.setLabel("設定", forSegment: 1)
         case .available(let version, let url):
             availableUpdateURL = url
             updateButton.title = "前往下載"
             updateStatusLabel.stringValue = "有新版本 \(version)，請前往 GitHub 下載。"
-            updateStatusLabel.textColor = NSColor(red: 1.0, green: 0.65, blue: 0.20, alpha: 1.0)
+            updateStatusLabel.textColor = .statusAttention
             topSegmentedControl.setLabel("設定 ●", forSegment: 1)
         case .failed(let message):
             availableUpdateURL = nil
             updateButton.title = "檢查更新"
             updateStatusLabel.stringValue = message
-            updateStatusLabel.textColor = NSColor(red: 1.0, green: 0.65, blue: 0.20, alpha: 1.0)
+            updateStatusLabel.textColor = .statusAttention
         }
     }
 

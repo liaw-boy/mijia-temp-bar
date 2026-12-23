@@ -30,21 +30,17 @@ final class DeviceView: NSView {
 
         // 機身
         let bodyPath = NSBezierPath(roundedRect: body, xRadius: s * 0.2, yRadius: s * 0.2)
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -s * 0.03), blur: s * 0.06, color: NSColor.black.withAlphaComponent(0.35).cgColor)
         NSColor(white: 0.97, alpha: 1).setFill()
         bodyPath.fill()
-        ctx.restoreGState()
-        NSGradient(starting: .white, ending: NSColor(white: 0.9, alpha: 1))?.draw(in: bodyPath, angle: -90)
-        NSColor(white: 0.78, alpha: 1).setStroke()
+        NSColor(white: 0.70, alpha: 1).setStroke()
         bodyPath.lineWidth = max(0.5, s * 0.01)
         bodyPath.stroke()
 
         // LCD
         let lcd = body.insetBy(dx: body.width * 0.14, dy: body.height * 0.14)
         let lcdPath = NSBezierPath(roundedRect: lcd, xRadius: s * 0.04, yRadius: s * 0.04)
-        NSGradient(starting: NSColor(red: 0.80, green: 0.83, blue: 0.80, alpha: 1),
-                   ending: NSColor(red: 0.72, green: 0.76, blue: 0.72, alpha: 1))?.draw(in: lcdPath, angle: -90)
+        NSColor(red: 0.77, green: 0.80, blue: 0.77, alpha: 1).setFill()
+        lcdPath.fill()
         NSColor(white: 0.45, alpha: 0.7).setStroke()
         lcdPath.lineWidth = max(0.5, s * 0.008)
         lcdPath.stroke()
@@ -89,7 +85,7 @@ final class DeviceView: NSView {
 
     private func drawText(_ text: String, in rect: NSRect, size: CGFloat) {
         let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: max(4, size), weight: .semibold), .foregroundColor: ink
+            .font: NSFont.systemFont(ofSize: max(4, size), weight: .semibold), .foregroundColor: ink
         ]
         let sz = (text as NSString).size(withAttributes: attrs)
         (text as NSString).draw(at: NSPoint(x: rect.minX, y: rect.midY - sz.height / 2), withAttributes: attrs)
