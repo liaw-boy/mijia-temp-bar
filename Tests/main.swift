@@ -426,6 +426,20 @@ do {
     check(DeviceHistory.fill(existing: existing, records: [], deviceNow: 0, now: now, voltage: 3, battery: 90) == existing, "沒有紀錄不變")
 }
 
+// MARK: - 折線圖時間範圍
+do {
+    let now = Date(timeIntervalSince1970: 1_700_000_000), day: TimeInterval = 86400
+    func ago(_ hours: [Double]) -> [Date] { hours.map { now.addingTimeInterval(-$0 * 3600) } }
+    func visible(_ hours: [Double], _ range: TimeInterval?) -> Range<Int> { ChartSampling.visible(ago(hours), range: range, now: now) }
+    check(visible([30, 24, 12, 0], day) == 1..<4, "連線中：剛好 24 小時前與現在的那筆都算在內")
+    check(visible([39, 30, 20, 16], day) == 2..<4, "離線 16 小時：範圍從現在往回推，不是從最後一筆")
+    check(visible([72, 48], day).isEmpty, "離線超過範圍：沒有可見資料")
+    check(visible([72, 48], nil) == 0..<2, "全部")
+    check(visible([25, 1, 0.5, -72], day) == 1..<3, "時鐘曾調快 3 天：目前的資料照常顯示")
+    check(visible([25, -72], nil) == 0..<1, "全部也不含未來的讀數")
+    check(visible([-72], day).isEmpty && visible([], day).isEmpty, "只有未來的讀數或沒有資料")
+}
+
 // MARK: - 折線圖座標精簡
 do {
     func xy(_ points: [CGPoint]) -> [[Double]] { points.map { [Double($0.x), Double($0.y)] } }

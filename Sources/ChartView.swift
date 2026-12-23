@@ -21,6 +21,7 @@ final class ChartView: NSView {
 
     private var allPoints: [HistoryPoint] = []
     private var points: [HistoryPoint] = []
+    private var endTime = Date()  // 圖表右端，繪製與滑鼠共用
     private var trackingArea: NSTrackingArea?
     private var hoveredPoint: HistoryPoint?
     private var hoveredPointCoord: CGPoint?
@@ -45,12 +46,8 @@ final class ChartView: NSView {
     }
 
     private func applyRange() {
-        if let range = timeRange, let last = allPoints.last {
-            let cutoff = last.timestamp.addingTimeInterval(-range)
-            points = allPoints.filter { $0.timestamp >= cutoff }
-        } else {
-            points = allPoints
-        }
+        endTime = Date()
+        points = Array(allPoints[ChartSampling.visible(allPoints.map(\.timestamp), range: timeRange, now: endTime)])
         hoveredPoint = nil
         hoveredPointCoord = nil
         needsDisplay = true
@@ -78,9 +75,7 @@ final class ChartView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         let location = convert(event.locationInWindow, from: nil)
-        guard points.count >= 2,
-              let startTime = points.first?.timestamp,
-              let endTime = points.last?.timestamp else { return }
+        guard let startTime = points.first?.timestamp else { return }
 
         let graphRect = self.graphRect
         if graphRect.contains(location) {
@@ -129,7 +124,7 @@ final class ChartView: NSView {
         let graphRect = self.graphRect
 
         if points.isEmpty {
-            let emptyMsg = "尚無採樣數據，設備連線後將自動繪製..." as NSString
+            let emptyMsg = (allPoints.isEmpty ? "尚無採樣數據，設備連線後將自動繪製..." : "這段時間沒有讀數，可改選較長的時間範圍") as NSString
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: 13, weight: .medium),
                 .foregroundColor: NSColor(white: 0.5, alpha: 1.0)
@@ -139,8 +134,7 @@ final class ChartView: NSView {
             return
         }
 
-        guard let startTime = points.first?.timestamp,
-              let endTime = points.last?.timestamp else { return }
+        guard let startTime = points.first?.timestamp else { return }
         let totalSpan = max(60.0, endTime.timeIntervalSince(startTime))
 
         // 繪製 X 軸整點時間刻度
@@ -240,7 +234,7 @@ final class ChartView: NSView {
         coordsH = ChartSampling.thin(coordsH)
         coordsB = ChartSampling.thin(coordsB)
 
-        // 3. 主折線 (三條線疊在一起，不鋪底色才看得清楚) 與線尾的目前值
+        // 3. 主折線 (三條線疊在一起，不鋪底色才看得清楚) 與線尾的最後一筆讀數
         for (coords, color) in [(coordsB, batColor), (coordsH, humColor), (coordsT, tempColor)] {
             drawConnectedLine(coords: coords, color: color, in: ctx)
             if let last = coords.last { drawDot(at: last, color: color, in: ctx) }
