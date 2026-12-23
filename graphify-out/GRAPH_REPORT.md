@@ -1,17 +1,17 @@
 # Graph Report - mijia-temp-bar  (2026-12-23)
 
 ## Corpus Check
-- 88 files · ~54,829 words
+- 88 files · ~54,855 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 5, .TAG 1)
 
 ## Summary
-- 1949 nodes · 4624 edges · 95 communities (55 shown, 40 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 338 edges (avg confidence: 0.87)
+- 1966 nodes · 4629 edges · 96 communities (51 shown, 45 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 336 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `51f24fdd`
+- Built from commit: `cf33581b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -21,7 +21,7 @@
 - HistoryManager
 - DashboardWindowController
 - StatusBarController
-- update_check.py
+- test_update_check.py
 - LocationGatekeeper
 - UpdateChecker
 - DeviceSearchWindowController
@@ -33,77 +33,65 @@
 - NSView
 - ChartView
 - ReprobeTriggers
-- HistoryPoint
-- DisplayStyle
+- AppKit
+- update_check.py
 - device_history.py
 - StatusBarController
 - HistoryManager
-- DeviceStore
+- test_retention_race.py
 - ChartView
 - icons.py
 - DeviceRecord
-- DeviceHistory
+- String
 - Device
-- mijiaLog
+- due_for_auto_check
 - test_options_and_device.py
 - PollEngine
-- scheduler.py
+- .scheduleTick
 - discovery.py
 - LoginItemManager
 - test
 - SettingsSection
 - notifications.py
-- PlanTests
+- Switch
 - Phase
-- .peripheral
 - Candidate
-- AdapterUnavailable
-- .run
+- pick_next_due
+- PollListener
 - settings.py
-- dashboard.py
-- DeviceStore.swift
-- SensorReading
-- RetentionRaceTests
+- _HeaderTitles
+- DiscoverySession
+- .__init__
+- Recorder
 - bluetooth.py
 - .add
-- .payload
 - ._build_settings_page
-- pick_latest
 - thin
 - .didUpdateDeviceStatus
 - DashboardWindow
 - BluetoothManager
 - .reload_settings
 - logger.py
-- HumidityMonitor
 - test_migration.py
 - options.py
 - DiscoveryDialog
 - DevicesSection
 - autostart.py
-- Foundation
-- .reload_settings
-- devices.py
-- parse_stock_gatt
+- SingleInstance
+- DeviceMenu
 - BluetoothManagerDelegate
-- notifications.py
-- copy_without_overwrite
+- device_dialogs.py
+- devices.py
 - parse_environmental_service_data
 - MetricTrack
-- .for_device
 - DeviceStoreMigrationTests
-- check_async
 - .centralManager
 - updates
 - parse_bthome
-- MemoryStore
 - file_id
-- DiscoverySession
-- TrayIconWriter
-- DictStore
-- ChartDataType
+- dashboard.py
 - MijiaTempBar
-- Logger.swift
+- mijiaLog
 - install.sh
 - bundle.sh
 - uninstall.sh
@@ -127,17 +115,17 @@
   Tests/Stubs.swift → Sources/DeviceStore.swift
 - `hex()` --references--> `UpdateStatus`  [INFERRED]
   Tests/main.swift → Sources/UpdateChecker.swift
-- `.retentionDays` --references--> `DeviceHistory`  [EXTRACTED]
-  Sources/HistoryManager.swift → Sources/DeviceHistory.swift
-- `version()` --references--> `UpdateStatus`  [EXTRACTED]
-  Tests/main.swift → Sources/UpdateChecker.swift
-- `make_reading()` --uses--> `Measurement`  [INFERRED]
-  linux/mijia_temp_bar/bluetooth.py → linux/mijia_temp_bar/parsers.py
+- `StatusBarController` --uses--> `ReprobeTriggers`  [INFERRED]
+  linux/mijia_temp_bar/status_bar.py → linux/mijia_temp_bar/presence.py
+- `detail_lines()` --uses--> `DeviceState`  [INFERRED]
+  linux/mijia_temp_bar/device_menu.py → linux/mijia_temp_bar/device_state.py
+- `StatusBarController` --uses--> `DeviceState`  [INFERRED]
+  linux/mijia_temp_bar/status_bar.py → linux/mijia_temp_bar/device_state.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (95 total, 40 thin omitted)
+## Communities (96 total, 45 thin omitted)
 
 ### Community 0 - "ReprobeGate"
 Cohesion: 0.06
@@ -145,22 +133,26 @@ Nodes (17): after_network_change(), after_pending_due(), after_wake(), _default_
 
 ### Community 1 - "DeviceState"
 Cohesion: 0.08
-Nodes (20): detail_lines(), DeviceMenu, _item(), DeviceState, display_device_id(), _is_nearby(), should_hide_icon(), summary_text() (+12 more)
+Nodes (19): BluetoothManagerDelegate, DeviceState, display_device_id(), _is_nearby(), should_hide_icon(), summary_text(), tray_values(), with_reading() (+11 more)
 
 ### Community 2 - "HistoryManager"
-Cohesion: 0.12
-Nodes (12): HistoryManager, .historyDir, .lastPoint, .legacyURL, .maxHumidity, .maxTemperature, .maxVoltage, .minHumidity (+4 more)
+Cohesion: 0.05
+Nodes (20): CoreGraphics, Foundation, renderIcon(), DeviceHistory, HourlyRecord, HistoryManager, .historyDir, .lastPoint (+12 more)
+
+### Community 3 - "DashboardWindowController"
+Cohesion: 0.06
+Nodes (5): DashboardWindowController, .selectedHistory, WindowTab, dashboard, settings
 
 ### Community 4 - "StatusBarController"
 Cohesion: 0.07
 Nodes (4): StatusBarController, .displayedID, .globalStatus, .primaryID
 
-### Community 5 - "update_check.py"
-Cohesion: 0.12
-Nodes (8): auto_check_enabled(), due_for_auto_check(), is_newer(), is_trusted_release_url(), parse_version(), UrlTests, VersionTests, WorkerTests
+### Community 5 - "test_update_check.py"
+Cohesion: 0.20
+Nodes (8): is_newer(), is_trusted_release_url(), parse_version(), pick_latest(), PickLatestTests, release(), UrlTests, VersionTests
 
 ### Community 6 - "LocationGatekeeper"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (10): CoreLocation, LocationGatekeeper, .geofenceRadius, .hasHomeLocation, .homeCoordinate, .homeGatewayMAC, .isEnabled, .isWiFiOnlyEnabled (+2 more)
 
 ### Community 7 - "UpdateChecker"
@@ -172,8 +164,8 @@ Cohesion: 0.07
 Nodes (4): AdvertisementParser, DeviceDiscovery, DiscoveredDevice, DeviceSearchWindowController
 
 ### Community 9 - "NotificationManager"
-Cohesion: 0.06
-Nodes (13): HumidityMonitor, Level, high, low, normal, LowBatteryPolicy, AppDelegate, NotificationManager (+5 more)
+Cohesion: 0.08
+Nodes (12): HumidityMonitor, Level, high, low, normal, LowBatteryPolicy, NotificationManager, .humidityHigh (+4 more)
 
 ### Community 10 - "MijiaTempBar for Linux"
 Cohesion: 0.05
@@ -184,56 +176,64 @@ Cohesion: 0.15
 Nodes (5): DeviceState, DisplayRules, Measurement, SensorReading, StatusItemRenderer
 
 ### Community 12 - "DeviceCoordinator"
-Cohesion: 0.13
+Cohesion: 0.11
 Nodes (4): ClosureMenuItem, DeviceCoordinator, DeviceDialogs, DeviceMenuBuilder
 
 ### Community 13 - "mijia_log"
-Cohesion: 0.10
-Nodes (4): BluetoothManager, retry(), _BroadcastState, mijia_log()
+Cohesion: 0.08
+Nodes (6): BluetoothManager, run(), retry(), _BroadcastState, make_reading(), mijia_log()
 
 ### Community 14 - "NSView"
-Cohesion: 0.12
-Nodes (6): AppKit, CoreWLAN, DashboardPanelViewController, FlippedView, .isFlipped, MetricTrackView
+Cohesion: 0.11
+Nodes (4): DashboardPanelViewController, FlippedView, .isFlipped, MetricTrackView
+
+### Community 15 - "ChartView"
+Cohesion: 0.14
+Nodes (6): ChartView, draw_label(), Rect, layout_size(), make_layout(), show_layout()
 
 ### Community 16 - "ReprobeTriggers"
 Cohesion: 0.11
 Nodes (6): Network, NetworkSignature, .isKnown, ReprobeGate, .pendingDueAt, ReprobeTriggers
 
-### Community 17 - "HistoryPoint"
-Cohesion: 0.16
-Nodes (9): filter_recent(), compact(), flush(), fill(), HistoryPoint, CompactTests, pt(), FillTests (+1 more)
+### Community 17 - "AppKit"
+Cohesion: 0.12
+Nodes (8): AppKit, CoreWLAN, DisplayStyle, compact, horizontal, stacked, statsBadge, tempOnly
 
-### Community 18 - "DisplayStyle"
+### Community 18 - "update_check.py"
 Cohesion: 0.17
-Nodes (9): WindowTab, dashboard, settings, DisplayStyle, compact, horizontal, stacked, statsBadge (+1 more)
+Nodes (5): _idle(), check_async(), worker(), fetch_and_check(), UpdateResult
 
 ### Community 19 - "device_history.py"
-Cohesion: 0.19
-Nodes (8): on_record(), HourlyRecord, parse_count(), parse_device_time(), parse_record(), real_end(), record_index(), ParseTests
+Cohesion: 0.10
+Nodes (12): on_record(), chunk_end(), gap_start(), HourlyRecord, parse_count(), parse_device_time(), parse_record(), real_end() (+4 more)
 
 ### Community 20 - "StatusBarController"
+Cohesion: 0.08
+Nodes (3): MijiaTempBarApp, DisplayStyle, StatusBarController
+
+### Community 21 - "HistoryManager"
 Cohesion: 0.06
-Nodes (6): MijiaTempBarApp, ask_rename(), confirm_remove(), show_error(), DisplayStyle, StatusBarController
+Nodes (12): filter_recent(), compact(), flush(), fill(), HistoryManager, HistoryPoint, CompactTests, pt() (+4 more)
 
 ### Community 23 - "ChartView"
 Cohesion: 0.06
 Nodes (15): ChartSampling, ChartDataType, humidity, overview, temperature, voltage, ChartView, .dataType (+7 more)
 
 ### Community 24 - "icons.py"
-Cohesion: 0.15
-Nodes (17): draw_label(), digit_center(), format_hum(), format_temp(), layout_size(), make_layout(), _measure_context(), _panel_surface() (+9 more)
+Cohesion: 0.12
+Nodes (14): digit_center(), format_hum(), format_temp(), _measure_context(), _panel_surface(), render_app_icon(), render_stacked(), render_stats_badge() (+6 more)
 
 ### Community 25 - "DeviceRecord"
-Cohesion: 0.20
-Nodes (6): DeviceList, DeviceRecord, .dictionary, DeviceStore, .orderedIDs, .primary
+Cohesion: 0.06
+Nodes (21): DeviceKeys, DeviceKind, broadcast, stock, .title, DeviceList, DeviceNameError, blank (+13 more)
 
 ### Community 27 - "Device"
-Cohesion: 0.18
-Nodes (10): add_devices(), default_name(), Device, normalize_id(), parse_devices(), _parse_one(), remove_device(), resolve_primary() (+2 more)
+Cohesion: 0.16
+Nodes (13): add_devices(), clean_name(), default_name(), Device, normalize_id(), parse_devices(), _parse_one(), remove_device() (+5 more)
 
-### Community 28 - "mijiaLog"
+### Community 28 - "due_for_auto_check"
 Cohesion: 0.22
-Nodes (5): Outcome, cancelled, failure, success, mijiaLog()
+Nodes (4): dispatch_to_main(), auto_check_enabled(), due_for_auto_check(), WorkerTests
 
 ### Community 29 - "test_options_and_device.py"
 Cohesion: 0.14
@@ -241,31 +241,23 @@ Nodes (14): _build_widget(), _digit(), __init__(), _on_draw(), _rounded(), _segm
 
 ### Community 30 - "PollEngine"
 Cohesion: 0.11
-Nodes (5): PollEngine, _Runtime, PollEngineTests, read(), quick_retry()
-
-### Community 31 - "scheduler.py"
-Cohesion: 0.13
-Nodes (6): due_after_interval_change(), is_stale(), pick_next_due(), PickNextDueTests, PolicyTests, Recorder
+Nodes (4): PollEngine, PollEngineTests, read(), quick_retry()
 
 ### Community 32 - "discovery.py"
-Cohesion: 0.27
-Nodes (3): broadcast_measurement(), make_candidate(), ClassifyTests
+Cohesion: 0.22
+Nodes (4): broadcast_measurement(), is_stock_name(), make_candidate(), ClassifyTests
 
 ### Community 33 - "LoginItemManager"
-Cohesion: 0.09
-Nodes (13): ServiceManagement, LoginItemManager, .agentLabel, .agentURL, .bundleLocationProblem, State, .caption, disabled (+5 more)
+Cohesion: 0.13
+Nodes (12): ServiceManagement, LoginItemManager, .agentLabel, .agentURL, .bundleLocationProblem, State, .caption, disabled (+4 more)
 
 ### Community 34 - "test"
-Cohesion: 0.10
-Nodes (20): run, jobs, test, name, permissions, contents, branches, working-directory (+12 more)
+Cohesion: 0.09
+Nodes (24): run, jobs, macos, test, runs-on, steps, timeout-minutes, name (+16 more)
 
 ### Community 36 - "notifications.py"
-Cohesion: 0.16
-Nodes (7): retry_delay(), is_low(), next_low_battery_state(), should_alert(), LowBatteryTests, PerDeviceLowBatteryTests, RetryDelayTests
-
-### Community 37 - "PlanTests"
-Cohesion: 0.19
-Nodes (4): chunk_end(), gap_start(), start_index(), PlanTests
+Cohesion: 0.07
+Nodes (21): retry_delay(), check_humidity(), check_reading(), humidity_enabled(), humidity_monitor_for(), humidity_thresholds(), HumidityMonitor, is_enabled() (+13 more)
 
 ### Community 38 - "Phase"
 Cohesion: 0.40
@@ -275,109 +267,89 @@ Nodes (5): Phase, connected, connecting, history, locating
 Cohesion: 0.35
 Nodes (6): Candidate, candidate_label(), merge_candidate(), Measurement, LabelTests, MergeTests
 
-### Community 41 - "AdapterUnavailable"
-Cohesion: 0.14
-Nodes (3): adapter_error(), AdapterUnavailable, PollListener
-
-### Community 42 - ".run"
-Cohesion: 0.23
-Nodes (3): KeyValueStore, Migration, Plan
-
 ### Community 43 - "settings.py"
 Cohesion: 0.20
 Nodes (5): atomic_write_text(), _runtime_dir(), Settings, xdg_dir(), write_status_json()
 
-### Community 45 - "DeviceStore.swift"
-Cohesion: 0.12
-Nodes (11): DeviceKeys, DeviceKind, broadcast, stock, .title, DeviceNameError, blank, .errorDescription (+3 more)
-
-### Community 46 - "SensorReading"
-Cohesion: 0.14
-Nodes (4): run(), BluetoothManagerDelegate, make_reading(), SensorReading
-
 ### Community 48 - "bluetooth.py"
-Cohesion: 0.13
-Nodes (5): load_refresh_interval(), is_stock_name(), _is_plausible(), _parse_atc1441(), _parse_pvvx()
+Cohesion: 0.09
+Nodes (9): adapter_error(), _is_plausible(), _parse_atc1441(), _parse_pvvx(), AdapterUnavailable, due_after_interval_change(), is_stale(), _Runtime (+1 more)
 
-### Community 52 - "pick_latest"
-Cohesion: 0.27
-Nodes (6): worker(), fetch_and_check(), pick_latest(), UpdateResult, PickLatestTests, release()
+### Community 51 - "._build_settings_page"
+Cohesion: 0.16
+Nodes (3): _install_css(), _label(), _pixbuf_from_surface()
 
 ### Community 53 - "thin"
-Cohesion: 0.12
+Cohesion: 0.14
 Nodes (5): choose_time_step(), nice_axis(), thin(), NiceAxisTests, ThinTests
 
 ### Community 56 - "BluetoothManager"
-Cohesion: 0.14
-Nodes (7): BluetoothManager, BroadcastState, Discovery, Runtime, ScanReason, discovery, rediscover
+Cohesion: 0.13
+Nodes (10): BluetoothManager, BroadcastState, Outcome, cancelled, failure, success, Runtime, ScanReason (+2 more)
+
+### Community 60 - "test_migration.py"
+Cohesion: 0.26
+Nodes (3): MigrationPlan, plan_migration(), PlanMigrationTests
 
 ### Community 61 - "options.py"
-Cohesion: 0.29
+Cohesion: 0.22
 Nodes (3): describe_interval(), parse_interval_minutes(), IntervalInputTests
 
 ### Community 64 - "autostart.py"
 Cohesion: 0.36
-Nodes (3): _exec_quote(), launch_command(), set_enabled()
+Nodes (4): _exec_quote(), is_enabled(), launch_command(), set_enabled()
 
-### Community 65 - "Foundation"
-Cohesion: 0.18
-Nodes (3): CoreGraphics, Foundation, renderIcon()
-
-### Community 66 - ".reload_settings"
-Cohesion: 0.22
-Nodes (3): set_enabled(), set_humidity_enabled(), set_auto_check()
-
-### Community 67 - "devices.py"
-Cohesion: 0.24
-Nodes (4): clean_name(), _exclusive_copy(), MigrationPlan, rename_device()
+### Community 67 - "DeviceMenu"
+Cohesion: 0.29
+Nodes (3): detail_lines(), DeviceMenu, _item()
 
 ### Community 69 - "BluetoothManagerDelegate"
 Cohesion: 0.24
 Nodes (3): CoreBluetooth, BluetoothManagerDelegate, HistoryRun
 
-### Community 70 - "notifications.py"
-Cohesion: 0.15
-Nodes (11): check_humidity(), check_reading(), humidity_enabled(), humidity_monitor_for(), humidity_thresholds(), is_enabled(), _low_battery_times(), reset_humidity_monitor() (+3 more)
+### Community 70 - "device_dialogs.py"
+Cohesion: 0.29
+Nodes (3): ask_rename(), confirm_remove(), show_error()
+
+### Community 71 - "devices.py"
+Cohesion: 0.16
+Nodes (4): copy_without_overwrite(), _exclusive_copy(), history_path_for(), CopyWithoutOverwriteTests
 
 ### Community 72 - "parse_environmental_service_data"
-Cohesion: 0.21
-Nodes (6): battery_from_voltage(), parse_environmental_service_data(), atc1441_packet(), BatteryTests, EnvironmentalServiceDataTests, pvvx_packet()
-
-### Community 76 - "check_async"
-Cohesion: 0.22
-Nodes (3): _idle(), dispatch_to_main(), check_async()
+Cohesion: 0.16
+Nodes (8): battery_from_voltage(), parse_environmental_service_data(), parse_stock_gatt(), atc1441_packet(), BatteryTests, EnvironmentalServiceDataTests, pvvx_packet(), StockGattTests
 
 ### Community 78 - "updates"
 Cohesion: 0.25
 Nodes (7): interval, updates, directory, open-pull-requests-limit, package-ecosystem, schedule, version
 
-### Community 80 - "MemoryStore"
-Cohesion: 0.42
-Nodes (3): AppPaths, MemoryStore, mijiaLog()
-
 ### Community 86 - "MijiaTempBar"
 Cohesion: 0.40
 Nodes (4): Build & Verify, Conventions, Layout, MijiaTempBar
 
+### Community 88 - "mijiaLog"
+Cohesion: 0.16
+Nodes (4): AppPaths, mijiaLog(), rotateLogIfNeeded(), AppDelegate
+
 ## Knowledge Gaps
-- **76 isolated node(s):** `normal`, `high`, `low`, `CoreBluetooth`, `locating` (+71 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 525 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **40 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **76 isolated node(s):** `compact`, `horizontal`, `stacked`, `statsBadge`, `tempOnly` (+71 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 537 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **45 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `DashboardWindowController` connect `DashboardWindowController` to `LoginItemManager`, `SettingsSection`, `StatusBarController`, `LocationGatekeeper`, `UpdateChecker`, `DeviceSearchWindowController`, `DeviceState`, `DeviceCoordinator`, `NSView`, `DisplayStyle`, `ChartView`, `DeviceHistory`?**
-  _High betweenness centrality (0.062) - this node is a cross-community bridge._
+- **Why does `StatusBarController` connect `StatusBarController` to `DashboardWindowController`, `LocationGatekeeper`, `DeviceSearchWindowController`, `DeviceState`, `DeviceCoordinator`, `.centralManager`, `NSView`, `AppKit`, `mijiaLog`, `DeviceRecord`?**
+  _High betweenness centrality (0.052) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `Device` (e.g. with `BluetoothManager` and `detail_lines()`) actually correct?**
   _`Device` has 13 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `normal`, `high`, `low` to the rest of the system?**
+- **What connects `compact`, `horizontal`, `stacked` to the rest of the system?**
   _76 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ReprobeGate` be split into smaller, more focused modules?**
   _Cohesion score 0.06293965198074787 - nodes in this community are weakly interconnected._
-- **Why does `StatusBarController` connect `StatusBarController` to `DashboardWindowController`, `LocationGatekeeper`, `DeviceSearchWindowController`, `NotificationManager`, `DeviceState`, `DeviceCoordinator`, `.centralManager`, `NSView`, `.payload`, `DeviceRecord`?**
-  _High betweenness centrality (0.057) - this node is a cross-community bridge._
+- **Why does `StatusBarController` connect `StatusBarController` to `ReprobeGate`, `DeviceState`, `DeviceMenu`, `device_dialogs.py`, `Candidate`, `mijia_log`, `.add`, `device_history.py`, `HistoryManager`, `DashboardWindow`, `icons.py`, `logger.py`, `Device`, `due_for_auto_check`?**
+  _High betweenness centrality (0.046) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `StatusBarController` (e.g. with `MijiaTempBarApp` and `BluetoothManager`) actually correct?**
   _`StatusBarController` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **Should `DeviceState` be split into smaller, more focused modules?**
-  _Cohesion score 0.07536231884057971 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08221153846153846 - nodes in this community are weakly interconnected._

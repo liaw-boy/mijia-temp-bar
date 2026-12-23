@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797946348.6892967,
-    "seen": 1797946349.499163,
-    "ast_hash": "0119f64f94f152da654fe5e12d8f862d",
+    "mtime": 1798037789.0122023,
+    "seen": 1798037806.9029279,
+    "ast_hash": "323e540f7fe5e666906c55549400cc94",
     "semantic_hash": ""
   },
   "Sources/AdvertisementParser.swift": {
