@@ -79,5 +79,28 @@ let rep = fresh.bitmapImageRepForCachingDisplay(in: fresh.bounds)!
 fresh.cacheDisplay(in: fresh.bounds, to: rep)
 check(kept == rep.tiffRepresentation!, "那一筆已不在範圍內就收起提示")
 
+// 狀態列數字跟著狀態列的深淺，不跟 App 的外觀 (淺色模式配深色桌布時狀態列是深的)
+func brightness(of image: NSImage, on look: NSAppearance.Name) -> CGFloat {
+    let view = NSImageView(frame: NSRect(origin: .zero, size: image.size))
+    view.image = image
+    view.appearance = NSAppearance(named: look)
+    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: rep)
+    var total: CGFloat = 0, count: CGFloat = 0
+    for x in rep.pixelsWide * 32 / Int(image.size.width)..<rep.pixelsWide {  // 膠囊右邊的數字
+        for y in 0..<rep.pixelsHigh {
+            if let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), c.alphaComponent > 0.9 { total += c.brightnessComponent; count += 1 }
+        }
+    }
+    return total / max(count, 1)
+}
+for app in [NSAppearance.Name.aqua, .darkAqua] {
+    NSApp.appearance = NSAppearance(named: app)
+    let image = StatusItemRenderer.makeStatsBadgeImage(temp: "24.6°", hum: "58%")
+    check(brightness(of: image, on: .darkAqua) > 0.8, "深色狀態列用淺色數字 (App: \(app.rawValue))")
+    check(brightness(of: image, on: .aqua) < 0.3, "淺色狀態列用深色數字 (App: \(app.rawValue))")
+}
+NSApp.appearance = nil
+
 print("介面狀態測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

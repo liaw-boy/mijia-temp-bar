@@ -41,8 +41,10 @@ enum StatusItemRenderer {
 
     /// 產生 [TMP] / [HUM] 雙行微型膠囊影像 (上下完全貼滿 24pt 版)
     static func makeStatsBadgeImage(temp topVal: String, hum bottomVal: String) -> NSImage {
-        let isDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        let textColor = isDark ? NSColor.white : NSColor(white: 0.1, alpha: 1.0)
+        // 畫的當下才依狀態列決定深淺：淺色模式配深色桌布時，狀態列是深的，不能看 App 的外觀
+        let textColor = NSColor(name: nil) {
+            $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .white : NSColor(white: 0.1, alpha: 1.0)
+        }
 
         // 徹底吃滿 Mac 狀態列 24pt 高度：數字 11.2pt 粗黑體、膠囊字 8.2pt 超粗黑體
         let badgeAttrs: [NSAttributedString.Key: Any] = [
@@ -63,8 +65,8 @@ enum StatusItemRenderer {
         let image = NSImage(size: NSSize(width: totalWidth, height: 24.0), flipped: false) { _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
             let rows: [(String, String, CGFloat, CGColor)] = [
-                ("TMP", topVal, 12.5, CGColor(red: 0.92, green: 0.35, blue: 0.10, alpha: 1.0)),   // 熱能暖橙 #EA580C
-                ("HUM", bottomVal, 1.0, CGColor(red: 0.05, green: 0.55, blue: 0.88, alpha: 1.0))  // 濕度湛藍 #0284C7
+                ("TMP", topVal, 12.5, CGColor(red: 0.71, green: 0.28, blue: 0.06, alpha: 1.0)),  // 磚橙，白字對比 5.4:1
+                ("HUM", bottomVal, 1.0, CGColor(red: 0.17, green: 0.42, blue: 0.61, alpha: 1.0))   // 灰藍，白字對比 5.7:1
             ]
             for (label, value, y, color) in rows {
                 let rect = CGRect(x: 1.0, y: y, width: badgeWidth, height: badgeHeight)
