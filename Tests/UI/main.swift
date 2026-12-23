@@ -203,5 +203,17 @@ check(searchButton("加入所選")?.isEnabled == false, "沒勾選不能按加�
 searchButton("LYWSD03MMC")?.performClick(nil)
 check(searchButton("加入所選")?.isEnabled == true, "勾選後可以按加入")
 
+// 輸入無效時要說明，下一次有效輸入後說明換回平常的
+func enter(_ text: String, in field: NSTextField) { field.stringValue = text; _ = field.sendAction(field.action, to: field.target) }
+var intervals: [Double] = []
+dashboard.onIntervalChanged = { intervals.append($0) }
+enter("0", in: dashboard.customIntervalField)
+check(intervals.isEmpty && dashboard.intervalCaption!.stringValue.contains("0.5 到 1440"), "間隔無效時說明範圍")
+enter("3", in: dashboard.customIntervalField)
+check(intervals == [180] && dashboard.intervalCaption!.textColor == .textSecondary, "有效輸入後收起說明")
+let highBefore = NotificationManager.shared.humidityHigh
+enter("5", in: dashboard.humidityHighField)
+check(NotificationManager.shared.humidityHigh == highBefore && dashboard.humidityHighCaption!.stringValue.contains("沒有變更"), "上限低於下限時說明")
+
 print("介面狀態測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

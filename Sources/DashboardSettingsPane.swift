@@ -66,8 +66,9 @@ extension DashboardWindowController {
         customIntervalField.alignment = .center
         customIntervalField.target = self
         customIntervalField.action = #selector(handleCustomIntervalEntered)
-        addRow(to: card, title: "更新間隔", caption: "間隔越長越省電；自訂請輸入分鐘後按 Enter。",
+        addRow(to: card, title: "更新間隔", caption: Self.intervalHint,
                controls: [intervalPopUp, customIntervalField])
+        intervalCaption = card.lastCaption
         let retention = popUp(96)
         for days in DeviceHistory.retentionOptions {
             let item = NSMenuItem(title: days == 365 ? "1 年" : "\(days) 天", action: nil, keyEquivalent: "")
@@ -115,9 +116,11 @@ extension DashboardWindowController {
             return f
         }
         humidityHighField = percentField()
-        addRow(to: card, title: "濕度上限 (%)", caption: "高於此值時通知。輸入後按 Enter。", controls: [humidityHighField])
+        addRow(to: card, title: "濕度上限 (%)", caption: Self.humidityHighHint, controls: [humidityHighField])
+        humidityHighCaption = card.lastCaption
         humidityLowField = percentField()
-        addRow(to: card, title: "濕度下限 (%)", caption: "低於此值時通知。輸入後按 Enter。", controls: [humidityLowField])
+        addRow(to: card, title: "濕度下限 (%)", caption: Self.humidityLowHint, controls: [humidityLowField])
+        humidityLowCaption = card.lastCaption
         endSection(card, at: &cursor)
 
         // 3. 居家感應
@@ -247,6 +250,18 @@ extension DashboardWindowController {
     }
 
 
+    private static let intervalHint = "間隔越長越省電；自訂請輸入分鐘後按 Enter。"
+    private static let humidityHighHint = "高於此值時通知。輸入後按 Enter。"
+    private static let humidityLowHint = "低於此值時通知。輸入後按 Enter。"
+
+    /// 輸入沒有生效時，在同一列說明原因 (VoiceOver 也唸出來)
+    private func warn(_ caption: NSTextField?, _ text: String) {
+        caption?.stringValue = text
+        caption?.textColor = .statusAttention
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
     // MARK: - 設定頁面數值載入
     func reloadSettingsValues() {
         retentionPopUp?.selectItem(at: DeviceHistory.retentionOptions.firstIndex(of: HistoryManager.retentionDays) ?? 0)
@@ -272,6 +287,12 @@ extension DashboardWindowController {
         let currentRadius = LocationGatekeeper.shared.geofenceRadius
         if let idx = geofenceRadiusPopUp.menu?.items.firstIndex(where: { abs(($0.representedObject as? Double ?? 0) - currentRadius) < 1.0 }) {
             geofenceRadiusPopUp.selectItem(at: idx)
+        }
+
+        // 上次輸入有誤的說明換回平常的
+        for (caption, text) in [(intervalCaption, Self.intervalHint), (humidityHighCaption, Self.humidityHighHint), (humidityLowCaption, Self.humidityLowHint)] {
+            caption?.stringValue = text
+            caption?.textColor = .textSecondary
         }
 
         // 間隔頻率
@@ -492,11 +513,13 @@ extension DashboardWindowController {
     @objc private func handleCustomIntervalEntered() {
         let text = customIntervalField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         // 0.5 分鐘 ~ 24 小時；無效輸入就還原成目前設定
-        if let mins = Double(text), mins >= 0.5, mins <= 1440 {
+        let mins = Double(text).flatMap { (0.5...1440).contains($0) ? $0 : nil }
+        if let mins {
             onIntervalChanged?(mins * 60.0)
             onSettingsChanged?()
         }
         reloadSettingsValues()
+        if mins == nil && !text.isEmpty { warn(intervalCaption, "沒有變更：請輸入 0.5 到 1440 分鐘。") }
         customIntervalField.window?.makeFirstResponder(nil)
     }
 
@@ -521,14 +544,17 @@ extension DashboardWindowController {
     }
 
     /// 上限需大於下限且皆在 0~100；輸入無效就還原成目前設定
-    @objc private func handleHumidityThresholdEntered() {
+    @objc private func handleHumidityThresholdEntered(_ sender: NSTextField) {
         let high = Int(humidityHighField.stringValue.trimmingCharacters(in: .whitespaces))
         let low = Int(humidityLowField.stringValue.trimmingCharacters(in: .whitespaces))
+        var valid = false
         if let h = high, let l = low, (0...100).contains(h), (0...100).contains(l), l < h {
             NotificationManager.shared.humidityHigh = h
             NotificationManager.shared.humidityLow = l
+            valid = true
         }
         reloadSettingsValues()
+        if !valid { warn(sender === humidityHighField ? humidityHighCaption : humidityLowCaption, "沒有變更：請輸入 0 到 100，且上限要大於下限。") }
         humidityHighField.window?.makeFirstResponder(nil)
     }
 

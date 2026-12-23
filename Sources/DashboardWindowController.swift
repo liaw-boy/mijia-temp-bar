@@ -63,6 +63,7 @@ final class DashboardWindowController: NSWindowController {
     var intervalPopUp: NSPopUpButton!
     var retentionPopUp: NSPopUpButton?
     var customIntervalField: NSTextField!
+    var intervalCaption: NSTextField?
 
     // 3. 外觀與通知
     var stylePopUp: NSPopUpButton!
@@ -71,6 +72,8 @@ final class DashboardWindowController: NSWindowController {
     var humidityAlertCheckbox: NSSwitch!
     var humidityHighField: NSTextField!
     var humidityLowField: NSTextField!
+    var humidityHighCaption: NSTextField?
+    var humidityLowCaption: NSTextField?
 
     // 4. 裝置與登入時自動啟動 (設定分頁)
     var deviceCard: SettingsSection?
