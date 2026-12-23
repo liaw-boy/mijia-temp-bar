@@ -9,16 +9,10 @@ func check(_ ok: Bool, _ name: String) {
     print(ok ? "通過: \(name)" : "失敗: \(name)")
 }
 
-/// 命令列參數層：只存在記憶體，且優先於設定檔
-func useSettings(_ values: [String: Any]) {
-    UserDefaults.standard.removeVolatileDomain(forName: UserDefaults.argumentDomain)
-    UserDefaults.standard.setVolatileDomain(values, forName: UserDefaults.argumentDomain)
-}
-
-useSettings([
+UserDefaults.standard.values = [
     "WiFiOnlyEnabled": true, "TargetWiFiSSID": "Example-\(UUID().uuidString.prefix(8))",
     "GeofenceEnabled": true, "HomeLatitude": 10.0, "HomeLongitude": 20.0
-])
+]
 
 let gatekeeper = LocationGatekeeper.shared  // 初始化時就會判斷一次，這時還沒有藍牙管理員
 let bluetooth = BluetoothManager()
@@ -34,7 +28,7 @@ gatekeeper.clearHomeLocation()
 check(bluetooth.isSuspended, "清除居家位置後，不在指定 Wi-Fi 仍要停機")
 
 // 只記得居家路由器、沒有座標的地理圍欄
-useSettings(["WiFiOnlyEnabled": false, "GeofenceEnabled": true, "HomeGatewayMAC": "02:00:00:00:00:01"])
+UserDefaults.standard.values = ["GeofenceEnabled": true, "HomeGatewayMAC": "02:00:00:00:00:01"]
 var gatewayMAC: String? = "02:00:00:00:00:01"
 gatekeeper.readGateway = { ("192.0.2.1", gatewayMAC) }
 func stateAfterCheck() -> Bool { gatekeeper.checkCurrentStatus(); return bluetooth.isSuspended }
@@ -48,6 +42,5 @@ check(stateAfterCheck(), "離家後斷網：維持停機")
 gatewayMAC = "02:00:00:00:00:01"
 check(!stateAfterCheck(), "回到居家路由器：恢復")
 
-UserDefaults.standard.removePersistentDomain(forName: ProcessInfo.processInfo.processName)
 print("居家感應測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

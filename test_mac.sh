@@ -34,5 +34,5 @@ if [ "$(uname)" = Darwin ]; then
         Tests/Gatekeeper/Stubs.swift \
         Tests/Gatekeeper/main.swift \
         -o "$OUT-gatekeeper"
-    CFFIXED_USER_HOME="${TMPDIR:-/tmp}" "$OUT-gatekeeper"  # 偏好設定不寫進使用者的資料夾
+    "$OUT-gatekeeper"
 fi
