@@ -11,7 +11,7 @@ enum DisplayStyle: Int {
 /// 狀態列圖示繪製：數值為 nil (主裝置連不到) 時顯示 --
 enum StatusItemRenderer {
     /// 套用到狀態列按鈕
-    static func apply(style: DisplayStyle, temp: Double?, hum: Double?, to button: NSStatusBarButton) {
+    static func apply(style: DisplayStyle, temp: Double?, hum: Double?, offline: String = "連不到溫濕度計", to button: NSStatusBarButton) {
         let t = DisplayRules.formatTemp(temp)
         let h = DisplayRules.formatHum(hum)
         switch style {
@@ -31,7 +31,7 @@ enum StatusItemRenderer {
             showText("\(t)° \(h)%", on: button)
         }
         // 圖片樣式沒有文字，VoiceOver 需要名稱；一律唸同一句，不隨樣式改變
-        button.setAccessibilityLabel(temp == nil ? "連不到溫濕度計" : "溫度 \(t) 度，濕度 \(h)%")
+        button.setAccessibilityLabel(temp == nil ? offline : "溫度 \(t) 度，濕度 \(h)%")
     }
 
     static let thermometer = "thermometer"

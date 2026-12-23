@@ -229,7 +229,8 @@ final class StatusBarController: NSObject {
         }
         // 主裝置連不到時 trayValues 為 nil，圖示顯示 --
         let values = DisplayRules.trayValues(state)
-        StatusItemRenderer.apply(style: displayStyle, temp: values.temperature, hum: values.humidity, to: button)
+        StatusItemRenderer.apply(style: displayStyle, temp: values.temperature, hum: values.humidity,
+                                 offline: adapterStatus ?? state.status, to: button)
         let battery = state.reading.map { "\($0.batteryPercent)%" } ?? "--"
         let note = deviceStore.primary.map { $0.id == primary.id ? "" : " (主裝置 \($0.name) 不在附近)" } ?? ""
         button.toolTip = "\(primary.name)\(note)\n溫度: \(DisplayRules.formatTemp(values.temperature))°C\n" +

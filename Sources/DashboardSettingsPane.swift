@@ -139,7 +139,7 @@ extension DashboardWindowController {
 
         wifiBindGatewayCheckbox = checkbox(nil)
         wifiBindGatewayCheckbox.state = .on
-        addRow(to: card, title: "同時比對路由器 MAC", caption: "閘道特徵檢測中...", controls: [wifiBindGatewayCheckbox])
+        addRow(to: card, title: "同時比對路由器 MAC", caption: "讀取路由器資訊中...", controls: [wifiBindGatewayCheckbox])
         wifiGatewayInfoLabel = card.lastCaption
 
         geofenceCheckbox = checkbox(#selector(handleToggleGeofence))
@@ -276,9 +276,9 @@ extension DashboardWindowController {
 
         let gateway = LocationGatekeeper.shared.getCurrentGatewayInfo()
         if let mac = gateway.mac {
-            wifiGatewayInfoLabel.stringValue = "目前偵測到的閘道 MAC: \(mac) (IP: \(gateway.ip ?? "未知"))"
+            wifiGatewayInfoLabel.stringValue = "目前的路由器 MAC: \(mac) (IP: \(gateway.ip ?? "未知"))"
         } else {
-            wifiGatewayInfoLabel.stringValue = "目前閘道: 尚未連上區域網路"
+            wifiGatewayInfoLabel.stringValue = "目前沒有連上區域網路"
         }
         wifiBindGatewayCheckbox.state = (LocationGatekeeper.shared.homeGatewayMAC != nil) ? .on : .off
 

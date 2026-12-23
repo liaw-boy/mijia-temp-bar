@@ -131,6 +131,8 @@ for raw in 0...4 {
 }
 StatusItemRenderer.apply(style: .statsBadge, temp: nil, hum: nil, to: trayButton)
 check(trayButton.accessibilityLabel() == "連不到溫濕度計", "連不到時 VoiceOver 要說明")
+StatusItemRenderer.apply(style: .statsBadge, temp: nil, hum: nil, offline: "電腦藍牙已關閉", to: trayButton)
+check(trayButton.accessibilityLabel() == "電腦藍牙已關閉", "VoiceOver 唸真正的原因")
 StatusItemRenderer.showText("尚未加入裝置", on: trayButton)
 check(trayButton.accessibilityLabel() == "尚未加入裝置" && trayButton.image == nil, "換回文字時不留舊名稱與舊圖")
 
@@ -157,6 +159,9 @@ check(moves(tempCard) && !moves(humCard), "只有變了的卡片會動")
 settle()
 dashboard.deviceStateChanged(a.id)
 check(!moves(tempCard) && !moves(dashboard.chartView), "內容沒變就不動")
+HistoryManager.forDevice(a.id).addPoint(temp: 22, hum: 50, volt: 2.98, battery: 80, at: Date().addingTimeInterval(1))
+dashboard.deviceStateChanged(a.id)
+check(moves(dashboard.chartView) && !moves(tempCard), "圖表多一筆時只有圖表會動")
 coordinator.states[a.id] = DeviceState(reading: reading(22, 50).reading!, reachable: false, status: "連不到裝置", cached: false)
 dashboard.deviceStateChanged(a.id)
 check(moves(dashboard.statusDotLabel), "連不到裝置時狀態會動")
