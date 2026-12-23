@@ -233,6 +233,7 @@ final class DashboardWindowController: NSWindowController {
         let chartLabel = NSTextField(labelWithString: "歷史趨勢")
         chartLabel.frame = NSRect(x: 2, y: chartHeaderY - 3, width: 110, height: 22)
         chartLabel.font = NSFont.systemFont(ofSize: 13.5, weight: .semibold)
+        chartLabel.textColor = .textPrimary
         dashboardContainerView.addSubview(chartLabel)
 
         chartSegmentedControl = NSSegmentedControl(

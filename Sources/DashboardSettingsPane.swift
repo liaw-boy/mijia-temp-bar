@@ -3,25 +3,6 @@ import CoreWLAN
 
 // 儀表板的「設定」分頁 (從 DashboardWindowController.swift 拆出，避免單檔過大)
 
-/// 文字垂直置中並保留左右內距的標籤 cell
-private final class PaddedLabelCell: NSTextFieldCell {
-    private let horizontalInset: CGFloat = 12
-
-    override func titleRect(forBounds rect: NSRect) -> NSRect {
-        var r = super.titleRect(forBounds: rect)
-        let h = cellSize(forBounds: rect).height
-        r.origin.x = rect.origin.x + horizontalInset
-        r.origin.y = rect.origin.y + (rect.height - h) / 2
-        r.size.width = rect.width - horizontalInset * 2
-        r.size.height = h
-        return r
-    }
-
-    override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
-        super.drawInterior(withFrame: titleRect(forBounds: cellFrame), in: controlView)
-    }
-}
-
 /// 設定區塊容器：標題 + 圓角卡片，列由上往下排
 final class SettingsSection: CardView {
     override var isFlipped: Bool { true }
@@ -171,17 +152,10 @@ extension DashboardWindowController {
         addRow(to: card, title: "感應半徑", caption: nil,
                controls: [geofenceRadiusPopUp, button("設為目前位置", 100, #selector(handleRecordHomeLocation)), button("清除", 56, #selector(handleClearHomeLocation))])
 
-        presenceStatusBadge = NSTextField(frame: NSRect(x: 16, y: card.nextY + 6, width: settingsWidth - 32, height: 32))
-        presenceStatusBadge.cell = PaddedLabelCell(textCell: "狀態：持續運作 (未啟用居家感應)")
-        presenceStatusBadge.isEditable = false
-        presenceStatusBadge.isSelectable = false
-        presenceStatusBadge.isBordered = false
-        presenceStatusBadge.drawsBackground = true
-        presenceStatusBadge.backgroundColor = .pageFill
+        presenceStatusBadge = NSTextField(labelWithString: "")
+        presenceStatusBadge.frame = NSRect(x: 16, y: card.nextY + 12, width: settingsWidth - 32, height: 18)
+        presenceStatusBadge.lineBreakMode = .byTruncatingTail
         presenceStatusBadge.font = NSFont.systemFont(ofSize: 12, weight: .medium)
-        presenceStatusBadge.wantsLayer = true
-        presenceStatusBadge.layer?.cornerRadius = 8
-        presenceStatusBadge.layer?.masksToBounds = true
         card.addSubview(presenceStatusBadge)
         card.nextY += 46
         endSection(card, at: &cursor)
