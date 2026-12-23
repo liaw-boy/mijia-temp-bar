@@ -415,6 +415,13 @@ do {
     check(DeviceHistory.startIndex(total: 1000, stored: 1000, since: now.addingTimeInterval(-60 * 86400), now: now) == 0, "裝置沒存那麼久就從最舊的開始")
     check(DeviceHistory.chunkEnd(start: 0, total: 1000) == 719 && DeviceHistory.chunkEnd(start: 900, total: 1000) == 999, "一次最多讀 720 筆")
     check(DeviceHistory.chunkEnd(start: UInt32.max - 1, total: UInt32.max) == UInt32.max - 1, "裝置回報的筆數接近上限也不會溢位")
+    // 電腦時間曾經走快、之後調回來：留下的未來讀數與「已讀到」不能讓每次輪詢都重讀歷史，也不能讓空白永遠不補
+    let future = now.addingTimeInterval(86400)
+    check(DeviceHistory.gapStart(points: recent + [future], now: now, coveredUntil: now.addingTimeInterval(-86400 - 60)) == nil, "未來的讀數不算空白")
+    check(DeviceHistory.gapStart(points: holed, now: now, coveredUntil: future) != nil, "未來的「已讀到」不採用")
+    let ahead = [now.addingTimeInterval(-600), future].map { HistoryPoint(timestamp: $0, temperature: 20, humidity: 50, voltage: 3, batteryPercent: 90) }
+    check(DeviceHistory.shouldSample(points: ahead, now: now, interval: 300), "有未來的讀數時廣播仍要記錄")
+    check(!DeviceHistory.shouldSample(points: ahead, now: now, interval: 900), "未到間隔不記錄")
     check(DeviceHistory.gapStart(points: [], now: now, coveredUntil: nil, retentionDays: 90) == now.addingTimeInterval(-90 * 86400), "補空白範圍跟著保存天數")
     // 超過 30 天的部分每小時一筆，不算空白；超過 2 小時沒資料才算
     let hourlyOld = stride(from: 60 * 86400.0, through: 31 * 86400, by: -3600).map { now.addingTimeInterval(-$0) }

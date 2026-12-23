@@ -1,4 +1,5 @@
 import asyncio
+import time
 import unittest
 
 from mijia_temp_bar.scheduler import (
@@ -250,6 +251,16 @@ class PollEngineTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.05)
         self.assertEqual(sorted(self.reads[count:count + 2]), sorted([A, B]))
         self.assertEqual(self.engine.failures(B), 2)  # 失敗次數保留 (逾時維持縮短)
+
+    async def test_clock_set_back_reschedules_every_device(self):
+        offset = 0.0
+        self.engine._clock = lambda: time.time() + offset
+        self.engine.set_interval(10.0)
+        self.engine.set_devices([A, B])
+        await asyncio.sleep(0.05)
+        offset = -86400.0  # 不能等時鐘追上才再讀
+        await asyncio.sleep(0.15)
+        self.assertEqual(sorted(self.reads), sorted([A, B, A, B]))
 
     async def test_interval_change_rebases_healthy_devices(self):
         self.engine.set_devices([A])

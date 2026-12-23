@@ -84,6 +84,7 @@ class PollEngine:
         self._interval = 300.0
         self._order: List[str] = []
         self._runtimes: Dict[str, _Runtime] = {}
+        self._last_check = clock()
         self._paused = False
         self._priority: List[str] = []             # 手動要求更新的裝置，下次優先讀
         self._current: Optional[asyncio.Future] = None
@@ -163,12 +164,20 @@ class PollEngine:
 
     async def run(self) -> None:
         while True:
+            now = self._clock()
+            if now < self._last_check - MAX_WAIT:
+                # 系統時間往回調時到期時間都落在未來，會停到時鐘追上為止：全部重新起算
+                mijia_log("系統時間往回調整，重新排定所有裝置")
+                for runtime in self._runtimes.values():
+                    runtime.due = now
+                    runtime.last_success = None
+            self._last_check = now
             if self._paused:
                 device_id, wait = None, self._max_wait
             else:
                 due = {key: runtime.due for key, runtime in self._runtimes.items()}
                 order = self._priority + [i for i in self._order if i not in self._priority]
-                device_id, wait = pick_next_due(due, order, self._clock(), self._max_wait)
+                device_id, wait = pick_next_due(due, order, now, self._max_wait)
             if device_id is None:
                 await self._sleep(wait)
             else:

@@ -266,7 +266,7 @@ class BluetoothManager:
     async def _maybe_read_history(self, client: BleakClient, address: str, reading: SensorReading) -> None:
         now = time.time()
         last_try = self._last_history_attempt.get(address)
-        if last_try is not None and now - last_try < device_history.RETRY_INTERVAL:
+        if last_try is not None and 0 <= now - last_try < device_history.RETRY_INTERVAL:
             return
         interval = self.refresh_interval
         try:
@@ -506,7 +506,7 @@ class BluetoothManager:
             return
         now = time.time()
         state.last_seen = now
-        if not state.stale_reported and now - state.last_emit < BROADCAST_MIN_INTERVAL:
+        if not state.stale_reported and 0 <= now - state.last_emit < BROADCAST_MIN_INTERVAL:
             return
         state.last_emit = now
         state.stale_reported = False
@@ -517,6 +517,7 @@ class BluetoothManager:
     def _check_broadcast_staleness(self) -> None:
         now = time.time()
         for device_id, state in self._broadcast.items():
+            state.last_seen = min(state.last_seen, now)  # 系統時間往回調時不能停在未來
             if not state.stale_reported and is_stale(state.last_seen, now):
                 state.stale_reported = True
                 mijia_log(f"超過 5 分鐘未收到廣播 [{device_id}]")

@@ -34,6 +34,11 @@ enum Backoff {
         return max(now, last.addingTimeInterval(interval))
     }
 
+    /// 系統時間被往回調 (幾秒的自動校時不算，每次最多等 maxWait 就會自己追上)
+    static func clockWentBack(from last: Date, to now: Date) -> Bool {
+        now < last.addingTimeInterval(-maxWait)
+    }
+
     /// 開源廣播裝置太久沒收到廣播 (2 倍間隔且至少 2 分鐘) 即視為不在範圍內
     static func isBroadcastStale(lastSeen: Date?, interval: TimeInterval, now: Date) -> Bool {
         guard let seen = lastSeen else { return true }

@@ -84,6 +84,8 @@ final class BluetoothManager: NSObject {
     private var scanReasons = Set<ScanReason>()
     private var isScanning = false
     private var schedulerTimer: Timer?
+    private var lastTick = Date.distantPast
+    var clock: () -> Date = Date.init  // 測試用：模擬系統時間被調整
     private var discovery: Discovery?
 
     override init() {
@@ -257,7 +259,23 @@ final class BluetoothManager: NSObject {
         schedulerTimer = t
     }
 
+    /// 系統時間往回調時，排程與廣播的「上次時間」都落在未來，會停到時鐘追上為止：全部重新起算
+    private func resetTimesIfClockWentBack() {
+        let now = clock()
+        if Backoff.clockWentBack(from: lastTick, to: now) {
+            mijiaLog("系統時間往回調整，重新排定所有裝置")
+            for id in runtimes.keys {
+                runtimes[id]?.due = now
+                runtimes[id]?.lastSuccess = nil
+            }
+            for id in broadcasts.keys { broadcasts[id] = BroadcastState(lastSeen: now) }
+            lastHistoryAttempt.removeAll()
+        }
+        lastTick = now
+    }
+
     private func tick() {
+        resetTimesIfClockWentBack()
         checkBroadcastStaleness()
         guard centralManager.state == .poweredOn, attempt == nil else {
             scheduleTick(after: Backoff.maxWait)
@@ -334,7 +352,7 @@ final class BluetoothManager: NSObject {
             sleepingAfterRead.insert(id)
             recordSuccess(id, reading)
         case .failure(let message, let timeout): recordFailure(id, message, timeout: timeout)
-        case .cancelled: break
+        case .cancelled: delegate?.didUpdateDeviceStatus("已中斷，等待下次更新", deviceID: id, reachable: nil)
         }
         scheduleTick(after: 0)
     }

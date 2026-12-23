@@ -418,7 +418,7 @@ extension StatusBarController: BluetoothManagerDelegate {
 
         // 先寫入歷史，面板重繪時才包含這一筆；開源廣播依更新間隔取樣，避免每 10 秒寫一次檔
         let history = HistoryManager.forDevice(deviceID)
-        if !r.isBroadcast || (history.lastPoint.map { Date().timeIntervalSince($0.timestamp) >= bluetoothManager.refreshInterval } ?? true) {
+        if !r.isBroadcast || DeviceHistory.shouldSample(points: history.points, now: Date(), interval: bluetoothManager.refreshInterval) {
             history.addPoint(temp: r.temperature, hum: r.humidity, volt: r.voltage, battery: r.batteryPercent)
         }
         refreshTray()

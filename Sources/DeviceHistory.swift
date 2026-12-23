@@ -33,14 +33,20 @@ enum DeviceHistory {
     static func gapStart(points: [Date], now: Date, coveredUntil: Date?, interval: TimeInterval = 0,
                          retentionDays: Int = retentionOptions[0]) -> Date? {
         let detailStart = now.addingTimeInterval(-Double(detailDays) * 86400)
-        var prev = max(now.addingTimeInterval(-Double(retentionDays) * 86400), coveredUntil ?? .distantPast)
-        for t in points where t > prev {
+        var prev = max(now.addingTimeInterval(-Double(retentionDays) * 86400), coveredUntil.flatMap { $0 <= now ? $0 : nil } ?? .distantPast)
+        for t in points where t > prev && t <= now {  // 電腦時間曾經走快時會留下未來的時間，不採用
             let threshold = t <= detailStart ? 2 * 3600 + 600 : max(gapThreshold, interval + 600)
             if t.timeIntervalSince(prev) > threshold { return prev }
             prev = t
         }
         let threshold = max(gapThreshold, interval + 600)
         return now.timeIntervalSince(prev) > threshold ? prev : nil
+    }
+
+    /// 開源廣播每隔更新間隔才記一筆
+    static func shouldSample(points: [HistoryPoint], now: Date, interval: TimeInterval) -> Bool {
+        // 電腦時間曾經走快時會留下未來的讀數：只看現在以前的
+        points.last(where: { $0.timestamp <= now }).map { now.timeIntervalSince($0.timestamp) >= interval } ?? true
     }
 
     /// 這次連線讀到哪一筆為止 (一次最多 maxRecords 筆)

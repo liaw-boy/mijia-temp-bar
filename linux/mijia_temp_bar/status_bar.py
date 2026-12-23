@@ -453,9 +453,8 @@ class StatusBarController:
     def _record_history(self, device_id: str, reading: SensorReading) -> None:
         """開源廣播依更新間隔取樣 (避免每幾秒就寫一次檔)；原廠讀數每筆都記錄。"""
         history = HistoryManager.for_device(device_id)
-        last = history.last_point
-        if (not reading.is_broadcast or last is None
-                or time.time() - last.timestamp >= self.bluetooth_manager.refresh_interval):
+        if not reading.is_broadcast or device_history.should_sample(
+                history.points, time.time(), self.bluetooth_manager.refresh_interval):
             history.add_point(
                 temp=reading.temperature,
                 hum=reading.humidity,

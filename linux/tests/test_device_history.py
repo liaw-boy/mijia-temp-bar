@@ -66,6 +66,16 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(dh.retention_days(None), 30)
         self.assertIsNone(dh.start_index(0, 0, self.NOW, self.NOW))
 
+    def test_clock_that_ran_ahead(self):
+        # 電腦時間曾經走快、之後調回來：不能每次輪詢都重讀歷史，也不能讓空白永遠不補、廣播停止記錄
+        future = self.NOW + 86400
+        steady = [self.NOW - 86400 + i * 300 for i in range(288)]
+        self.assertIsNone(dh.gap_start(steady + [future], self.NOW, self.NOW - 86400 - 60))
+        self.assertIsNotNone(dh.gap_start(steady[:-24], self.NOW, future))
+        points = [HistoryPoint(t, 20.0, 50.0, 3.0, 90) for t in (self.NOW - 600, future)]
+        self.assertTrue(dh.should_sample(points, self.NOW, 300))
+        self.assertFalse(dh.should_sample(points, self.NOW, 900))
+
 
 class CompactTests(unittest.TestCase):
     def test_compact(self):

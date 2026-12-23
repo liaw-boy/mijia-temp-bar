@@ -27,7 +27,7 @@ SWIFTC="${SWIFTC:-swiftc}"
 
 "$OUT"
 
-# 居家感應用到 CoreLocation / CoreWLAN，只有 macOS 能編譯
+# 居家感應與藍牙流程用到 CoreLocation / CoreWLAN / CoreBluetooth，只有 macOS 能編譯
 if [ "$(uname)" = Darwin ]; then
     "$SWIFTC" -module-cache-path "${TMPDIR:-/tmp}/clang_cache" \
         Sources/LocationGatekeeper.swift \
@@ -35,4 +35,17 @@ if [ "$(uname)" = Darwin ]; then
         Tests/Gatekeeper/main.swift \
         -o "$OUT-gatekeeper"
     "$OUT-gatekeeper"
+    "$SWIFTC" -module-cache-path "${TMPDIR:-/tmp}/clang_cache" \
+        Sources/BluetoothManager.swift \
+        Sources/SensorModels.swift \
+        Sources/AdvertisementParser.swift \
+        Sources/Backoff.swift \
+        Sources/DeviceDiscovery.swift \
+        Sources/DeviceHistory.swift \
+        Sources/DeviceStore.swift \
+        Sources/HistoryManager.swift \
+        Tests/Bluetooth/Stubs.swift \
+        Tests/Bluetooth/main.swift \
+        -o "$OUT-bluetooth"
+    "$OUT-bluetooth"
 fi

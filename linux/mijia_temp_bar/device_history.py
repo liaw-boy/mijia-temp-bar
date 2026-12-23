@@ -52,15 +52,23 @@ def gap_start(timestamps: Sequence[float], now: float, covered_until: Optional[f
     """
     recent = max(GAP_THRESHOLD, interval + 600)
     detail_start = now - DETAIL_DAYS * 86400
-    prev = max(now - retention * 86400, covered_until or 0.0)
+    # 電腦時間曾經走快時會留下未來的時間，不採用
+    prev = max(now - retention * 86400, covered_until if covered_until and covered_until <= now else 0.0)
     for t in timestamps:
-        if t <= prev:
+        if t <= prev or t > now:
             continue
         threshold = 2 * 3600 + 600 if t <= detail_start else recent
         if t - prev > threshold:
             return prev
         prev = t
     return prev if now - prev > recent else None
+
+
+def should_sample(points: Sequence[HistoryPoint], now: float, interval: float) -> bool:
+    """開源廣播每隔更新間隔才記一筆。"""
+    # 電腦時間曾經走快時會留下未來的讀數：只看現在以前的
+    last = next((p.timestamp for p in reversed(points) if p.timestamp <= now), None)
+    return last is None or now - last >= interval
 
 
 def chunk_end(start: int, total: int) -> int:
