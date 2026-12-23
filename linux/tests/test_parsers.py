@@ -44,6 +44,10 @@ class StockGattTests(unittest.TestCase):
     def test_short_payload(self):
         self.assertIsNone(parse_stock_gatt(b"\x1b\x09\x20"))
 
+    def test_implausible_values_are_rejected(self):
+        self.assertIsNone(parse_stock_gatt(b"\xff" * 5))                       # 濕度 255%
+        self.assertIsNone(parse_stock_gatt(bytes.fromhex("ff7f323c0b")))       # 327.67 °C
+
 
 class BatteryTests(unittest.TestCase):
     def test_clamped_range(self):
@@ -71,6 +75,15 @@ class EnvironmentalServiceDataTests(unittest.TestCase):
         # 這組數值若先以 ATC1441 格式解讀，會得到看似合理的 1.0°C / 0% 錯誤結果
         m = parse_environmental_service_data(pvvx_packet(25.60, 51.20, 2950, 87))
         self.assertEqual((m.temperature, m.humidity, m.mode), (25.6, 51.2, MODE_PVVX))
+
+    def test_encrypted_or_truncated_is_not_a_reading(self):
+        packet = atc1441_packet(23.5, 45, 87, 2950)
+        self.assertIsNone(parse_environmental_service_data(packet[:11]))  # 加密廣播也是 11 bytes
+        self.assertIsNone(parse_environmental_service_data(packet[:12]))
+
+    def test_corrupted_pvvx_is_not_read_as_atc(self):
+        # 濕度 652.8%：改用 ATC1441 解讀會變成看似合理的 1.0°C / 0%
+        self.assertIsNone(parse_environmental_service_data(pvvx_packet(25.60, 652.8, 2950, 87)))
 
     def test_garbage(self):
         self.assertIsNone(parse_environmental_service_data(b"\xff" * 13))

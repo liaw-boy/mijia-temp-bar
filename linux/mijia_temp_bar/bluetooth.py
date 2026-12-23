@@ -27,7 +27,7 @@ from bleak.exc import (
 
 from . import device_history
 from .devices import KIND_BROADCAST, KIND_STOCK, Device, normalize_id
-from .discovery import Candidate, DiscoverySession, broadcast_measurement, make_candidate
+from .discovery import Candidate, DiscoverySession, broadcast_measurement, make_candidate, valid_rssi
 from .logger import mijia_log
 from .parsers import Measurement, SensorReading, parse_stock_gatt
 from .scheduler import ADAPTER_RETRY, AdapterUnavailable, PollEngine, is_stale
@@ -247,7 +247,7 @@ class BluetoothManager:
             data = bytes(await client.read_gatt_char(CHAR_UUID))
             measurement = parse_stock_gatt(data)
             if measurement is None:
-                raise BleakError(f"數據長度不足: {data.hex()}")
+                raise BleakError(f"數據長度不足或數值不合理: {data.hex()}")
 
             mijia_log(
                 f"收到原廠數據: 溫度={measurement.temperature}°C, 濕度={measurement.humidity}%, "
@@ -512,7 +512,7 @@ class BluetoothManager:
         state.stale_reported = False
         self._set_adapter_ok()
         name = self._devices[address].name if address in self._devices else address
-        self._emit("did_update_reading", address, make_reading(measurement, name, adv.rssi, is_broadcast=True))
+        self._emit("did_update_reading", address, make_reading(measurement, name, valid_rssi(adv.rssi), is_broadcast=True))
 
     def _check_broadcast_staleness(self) -> None:
         now = time.time()

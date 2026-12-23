@@ -40,7 +40,7 @@ def battery_from_voltage(volt: float) -> int:
 
 
 def _is_plausible(temp: float, hum: float) -> bool:
-    return -30.0 <= temp <= 70.0 and 0.0 <= hum <= 100.0
+    return -40.0 <= temp <= 85.0 and 0.0 <= hum <= 100.0
 
 
 def parse_stock_gatt(data: bytes) -> Optional[Measurement]:
@@ -50,17 +50,17 @@ def parse_stock_gatt(data: bytes) -> Optional[Measurement]:
     temp = int.from_bytes(data[0:2], "little", signed=True) / 100.0
     hum = float(data[2])
     volt = int.from_bytes(data[3:5], "little") / 1000.0
+    if not _is_plausible(temp, hum):
+        return None
     return Measurement(temp, hum, battery_from_voltage(volt), volt, MODE_STOCK)
 
 
 def _parse_atc1441(data: bytes) -> Optional[Measurement]:
     """ATC1441 格式 (13 bytes, big-endian)：MAC[6] 溫度 int16 (0.1°C) 濕度 uint8 電量 uint8 電壓 uint16 (mV) 計數。"""
-    if len(data) < 10:
-        return None
     temp = int.from_bytes(data[6:8], "big", signed=True) / 10.0
     hum = float(data[8])
     bat = min(100, data[9])
-    volt = int.from_bytes(data[10:12], "big") / 1000.0 if len(data) >= 12 else 3.0
+    volt = int.from_bytes(data[10:12], "big") / 1000.0
     if not _is_plausible(temp, hum):
         return None
     return Measurement(temp, hum, bat, volt, MODE_ATC)
@@ -68,8 +68,6 @@ def _parse_atc1441(data: bytes) -> Optional[Measurement]:
 
 def _parse_pvvx(data: bytes) -> Optional[Measurement]:
     """pvvx 自訂格式 (15 bytes, little-endian)：MAC[6] 溫度 int16 (0.01°C) 濕度 uint16 (0.01%) 電壓 uint16 (mV) 電量 uint8 ..."""
-    if len(data) < 13:
-        return None
     temp = int.from_bytes(data[6:8], "little", signed=True) / 100.0
     hum = int.from_bytes(data[8:10], "little") / 100.0
     volt = int.from_bytes(data[10:12], "little") / 1000.0
@@ -80,12 +78,14 @@ def _parse_pvvx(data: bytes) -> Optional[Measurement]:
 
 
 def parse_environmental_service_data(data: bytes) -> Optional[Measurement]:
-    """Service Data UUID 0x181A：依長度優先嘗試對應格式 (pvvx 為 15 bytes、ATC1441 為 13 bytes)。"""
-    parsers = (_parse_pvvx, _parse_atc1441) if len(data) >= 15 else (_parse_atc1441, _parse_pvvx)
-    for parse in parsers:
-        result = parse(data)
-        if result is not None:
-            return result
+    """Service Data UUID 0x181A：依長度判斷格式 (pvvx 為 15 bytes、ATC1441 為 13 bytes)。
+
+    其他長度 (截斷、加密廣播) 與損毀的封包一律丟棄，不換格式硬解，否則會得到看似合理的錯誤數值。
+    """
+    if len(data) == 15:
+        return _parse_pvvx(data)
+    if len(data) == 13:
+        return _parse_atc1441(data)
     return None
 
 

@@ -4,13 +4,16 @@ from dataclasses import dataclass
 from typing import Collection, Dict, Iterable, List, Mapping, Optional
 
 from .devices import KIND_BROADCAST, KIND_STOCK, KIND_TITLES, normalize_id
-from .parsers import Measurement, parse_bthome, parse_environmental_service_data
+from .parsers import MODE_BTHOME, Measurement, parse_bthome, parse_environmental_service_data
 
 # 開源韌體常見 Service Data UUID
 ENVIRONMENTAL_SENSING_UUID = "0000181a-0000-1000-8000-00805f9b34fb"
 BTHOME_UUID = "0000fcd2-0000-1000-8000-00805f9b34fb"
 
-GENERIC_NAMES = {ENVIRONMENTAL_SENSING_UUID: "ATC 溫濕度計", BTHOME_UUID: "BTHome 溫濕度計"}
+
+def valid_rssi(rssi: Optional[int]) -> Optional[int]:
+    """藍牙規格以 127 表示沒有訊號值 (bleak 沒收到時給 -127)；當成數字會變成「最強訊號」。"""
+    return None if rssi in (127, -127) else rssi
 
 
 @dataclass(frozen=True)
@@ -24,11 +27,8 @@ class Candidate:
 
 def broadcast_measurement(service_data: Mapping[str, bytes]) -> Optional[Measurement]:
     """解析開源韌體 (ATC / pvvx / BTHome) 的廣播數據；無法解析回傳 None。"""
-    if ENVIRONMENTAL_SENSING_UUID in service_data:
-        return parse_environmental_service_data(service_data[ENVIRONMENTAL_SENSING_UUID])
-    if BTHOME_UUID in service_data:
-        return parse_bthome(service_data[BTHOME_UUID])
-    return None
+    return (parse_environmental_service_data(service_data.get(ENVIRONMENTAL_SENSING_UUID, b""))
+            or parse_bthome(service_data.get(BTHOME_UUID, b"")))
 
 
 def is_stock_name(name: str) -> bool:
@@ -38,9 +38,10 @@ def is_stock_name(name: str) -> bool:
 def make_candidate(address: str, name: str, rssi: Optional[int],
                    service_data: Mapping[str, bytes]) -> Optional[Candidate]:
     """可解析的廣播優先判定為開源廣播型；否則依名稱判定原廠韌體；都不是回傳 None。"""
+    rssi = valid_rssi(rssi)
     measurement = broadcast_measurement(service_data)
     if measurement is not None:
-        generic = next((GENERIC_NAMES[u] for u in GENERIC_NAMES if u in service_data), "溫濕度計")
+        generic = "BTHome 溫濕度計" if measurement.mode == MODE_BTHOME else "ATC 溫濕度計"
         return Candidate(normalize_id(address), name or generic, KIND_BROADCAST, rssi, measurement)
     if is_stock_name(name):
         return Candidate(normalize_id(address), name, KIND_STOCK, rssi, None)

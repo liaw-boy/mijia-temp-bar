@@ -11,10 +11,14 @@ struct DiscoveredDevice: Equatable {
 
 /// 搜尋候選的分類與合併 (純函式，與 Linux 版 discovery.py 相同規則)
 enum DeviceDiscovery {
+    /// 藍牙規格以 127 表示沒有訊號值；當成數字會變成「最強訊號」
+    static func validRSSI(_ rssi: Int?) -> Int? { rssi == 127 ? nil : rssi }
+
     /// 可解析的廣播優先判定為開源廣播型；否則依名稱判定原廠韌體；都不是回傳 nil
     static func candidate(id: String, name: String, rssi: Int?, serviceData: [String: Data]) -> DiscoveredDevice? {
+        let rssi = validRSSI(rssi)
         if let m = AdvertisementParser.broadcastMeasurement(serviceData) {
-            let generic = serviceData[AdvertisementParser.environmentalSensingKey] != nil ? "ATC 溫濕度計" : "BTHome 溫濕度計"
+            let generic = m.mode == AdvertisementParser.modeBTHome ? "BTHome 溫濕度計" : "ATC 溫濕度計"
             return DiscoveredDevice(id: DeviceList.normalizeID(id), name: name.isEmpty ? generic : name,
                                     kind: .broadcast, rssi: rssi, measurement: m)
         }

@@ -41,6 +41,12 @@ class ClassifyTests(unittest.TestCase):
     def test_broadcast_measurement(self):
         self.assertIsNone(broadcast_measurement({}))
         self.assertEqual(broadcast_measurement({BTHOME_UUID: BTHOME}).temperature, 23.45)
+        both = {ENVIRONMENTAL_SENSING_UUID: b"\x01\x02", BTHOME_UUID: BTHOME}
+        self.assertEqual(broadcast_measurement(both).temperature, 23.45)  # 181A 解不開時改讀 BTHome
+        self.assertEqual(make_candidate(A, "", -50, both).name, "BTHome 溫濕度計")
+
+    def test_rssi_127_means_unavailable(self):
+        self.assertIsNone(make_candidate(A, "LYWSD03MMC", 127, {}).rssi)
 
 
 class MergeTests(unittest.TestCase):

@@ -401,7 +401,7 @@ final class BluetoothManager: NSObject {
         s.lastEmit = now
         s.staleReported = false
         broadcasts[id] = s
-        let reading = SensorReading(m, name: devices[id]?.name ?? id, rssi: rssi, isBroadcast: true)
+        let reading = SensorReading(m, name: devices[id]?.name ?? id, rssi: DeviceDiscovery.validRSSI(rssi), isBroadcast: true)
         delegate?.didUpdateReading(reading, deviceID: id)
     }
 
@@ -557,7 +557,7 @@ extension BluetoothManager: CBPeripheralDelegate {
         }
         guard characteristic.uuid == charUUID, let a = currentConnected(peripheral) else { return }
         guard error == nil, let data = characteristic.value, let m = AdvertisementParser.parseStockGATT(data) else {
-            failCurrent(peripheral, "讀取失敗: \(error?.localizedDescription ?? "數據長度不足")")
+            failCurrent(peripheral, "讀取失敗: \(error?.localizedDescription ?? "數據長度不足或數值不合理")")
             return
         }
         mijiaLog("收到原廠數據: 溫度=\(m.temperature)°C, 濕度=\(m.humidity)%, 電壓=\(m.voltage)V, 電量=\(m.batteryPercent)% [\(a.id)]")

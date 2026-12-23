@@ -171,6 +171,21 @@ do {
     check(FileManager.default.fileExists(atPath: unreadable.path, isDirectory: &isDir) && isDir.boolValue, "讀不到的歷史檔不會被覆蓋")
 }
 
+// MARK: - 損毀或不認得的封包 (與 linux/tests/test_parsers.py 相同)
+do {
+    let bthome = hex("40" + "0001" + "015a" + "022909" + "03d711" + "0c860b")
+    check(AdvertisementParser.parseStockGATT(hex("1b09203c0b"))?.temperature == 23.31, "原廠：正常封包")
+    check(AdvertisementParser.parseStockGATT(hex("ffffffffff")) == nil, "原廠：濕度 255% 丟棄")
+    check(AdvertisementParser.parseStockGATT(hex("ff7f323c0b")) == nil, "原廠：327°C 丟棄")
+    check(AdvertisementParser.parseEnvironmental(hex("a4c13800000100eb2d570b8601"))?.temperature == 23.5, "ATC1441：正常封包")
+    check(AdvertisementParser.parseEnvironmental(hex("010000 38c1a4 2909 d711 860b 57 01 05".replacingOccurrences(of: " ", with: "")))?.humidity == 45.67, "pvvx：正常封包")
+    check(AdvertisementParser.parseEnvironmental(hex("a4c13800000100eb2d5700")) == nil, "加密廣播 (11 bytes) 不能當成讀數")
+    check(AdvertisementParser.parseEnvironmental(hex("a4c13800000100eb2d570b86")) == nil, "截斷的 ATC1441 丟棄")
+    // 濕度 655.35% 的 pvvx 封包，改用 ATC1441 解讀會變成看似合理的 1.0°C / 0%
+    check(AdvertisementParser.parseEnvironmental(hex("01000038c1a4000a00ff860b570105")) == nil, "損毀的 pvvx 不改用別的格式解讀")
+    check(AdvertisementParser.broadcastMeasurement(["181A": hex("0102"), "FCD2": bthome])?.temperature == 23.45, "181A 解不開時改讀 BTHome")
+}
+
 // MARK: - 通知規則
 do {
     let t = { (s: Double) in Date(timeIntervalSince1970: s) }
@@ -259,6 +274,8 @@ do {
     check(DeviceDiscovery.merge(DiscoveredDevice(id: A, name: "x", kind: .broadcast, rssi: -50, measurement: nil),
                                 DiscoveredDevice(id: A, name: "", kind: .stock, rssi: -70, measurement: nil)) ==
           DiscoveredDevice(id: A, name: "x", kind: .broadcast, rssi: -50, measurement: nil), "搜尋：合併")
+    // 127 是藍牙規格的「沒有訊號值」，不是最強訊號
+    check(DeviceDiscovery.candidate(id: A, name: "LYWSD03MMC", rssi: 127, serviceData: [:])?.rssi == nil, "搜尋：127 視為沒有訊號值")
 
     let payload = StatusFile.payload(devices: [DeviceRecord(id: A, name: "客廳", kind: .stock), DeviceRecord(id: B, name: "臥室", kind: .broadcast)],
                                      states: [A: up], primaryID: A, displayedID: A, interval: 300, adapterStatus: nil)
