@@ -51,8 +51,10 @@ final class ChartView: NSView {
         } else {
             points = allPoints
         }
-        hoveredPoint = nil
-        hoveredPointCoord = nil
+        if let h = hoveredPoint, !points.contains(h) {  // 還在範圍內就留著提示，免得每次更新都消失
+            hoveredPoint = nil
+            hoveredPointCoord = nil
+        }
         needsDisplay = true
     }
 

@@ -1,0 +1,83 @@
+import AppKit
+
+// 儀表板與設定頁的狀態測試：不顯示視窗、不搶焦點，資料都是虛構的
+
+var failures = 0
+func check(_ ok: Bool, _ name: String, line: Int = #line) {
+    if !ok { failures += 1; print("✗ \(name) (main.swift:\(line))") }
+}
+func descendants(_ view: NSView) -> [NSView] { view.subviews.flatMap { [$0] + descendants($0) } }
+
+NSApplication.shared.setActivationPolicy(.prohibited)
+let gatekeeper = LocationGatekeeper.shared
+gatekeeper.readGateway = { ("192.0.2.1", "02:00:00:00:00:01") }
+
+let a = DeviceRecord(id: "00000000-0000-0000-0000-0000000000A1", name: "測試書房", kind: .stock)
+let b = DeviceRecord(id: "00000000-0000-0000-0000-0000000000B2", name: "測試臥室", kind: .broadcast)
+let coordinator = FakeCoordinator()
+coordinator.devices = [a, b]
+coordinator.primaryID = a.id
+let dashboard = DashboardWindowController()
+dashboard.coordinator = coordinator
+dashboard.reloadDevices()
+dashboard.switchTab(.settings)
+
+// 沒有 Wi-Fi 名稱時打開開關：跳出說明後，開關要回到關閉
+dashboard.wifiCheckbox.performClick(nil)
+check(NSAlert.shown == ["請輸入有效的 Wi-Fi 名稱"], "沒有 Wi-Fi 名稱會說明")
+check(!gatekeeper.isWiFiOnlyEnabled && dashboard.wifiCheckbox.state == .off, "沒有設定成功，開關不能停在開啟")
+
+// 人在別的網路時輸入家裡的 Wi-Fi 名稱：不能把眼前的路由器當成家裡的
+CWWiFiClient.currentSSID = "Example-Office"
+gatekeeper.setTargetWiFi(ssid: "Example-Home")
+check(gatekeeper.homeGatewayMAC == nil && !gatekeeper.isInHomeArea, "在別的網路設定時不綁定目前的路由器")
+CWWiFiClient.currentSSID = "Example-Home"
+gatekeeper.setTargetWiFi(ssid: "Example-Home")
+check(gatekeeper.homeGatewayMAC != nil && gatekeeper.isInHomeArea, "連著指定網路時綁定路由器")
+gatekeeper.clearWiFiSettings()
+
+// 停機中的說明不能用「正常」的綠色
+UserDefaults.standard.values = ["GeofenceEnabled": true, "HomeGatewayMAC": "02:00:00:00:00:02"]
+gatekeeper.checkCurrentStatus()
+dashboard.updatePresenceStatus()
+let badge = dashboard.presenceStatusBadge!
+check(badge.stringValue.contains("停機"), "離家時寫明停機")
+check(badge.textColor!.redComponent > badge.textColor!.greenComponent, "停機用橘色")
+
+// 狀態更新只改文字，不重建按鈕 (重建會讓鍵盤與 VoiceOver 的焦點消失)
+func rowButtons() -> [NSView] { descendants(dashboard.deviceCard!).filter { $0 is NSButton } }
+let before = rowButtons()
+coordinator.states[a.id] = DeviceState().withStatus("更新數據連線中...", reachable: nil)
+dashboard.deviceStateChanged(a.id)
+check(rowButtons() == before, "狀態更新不重建裝置列按鈕")
+check(descendants(dashboard.deviceCard!).contains { ($0 as? NSTextField)?.stringValue == "更新數據連線中..." }, "裝置列顯示新狀態")
+
+// 新讀數進來時，滑鼠停著的提示要留著
+let start = Date(timeIntervalSince1970: 1_750_000_000)
+let points = (0..<20).map {
+    HistoryPoint(timestamp: start.addingTimeInterval(Double($0) * 300), temperature: 24 + Double($0) / 10, humidity: 50, voltage: 3, batteryPercent: 80)
+}
+let chart = ChartView(frame: NSRect(x: 0, y: 0, width: 710, height: 370))
+func picture() -> Data {
+    let rep = chart.bitmapImageRepForCachingDisplay(in: chart.bounds)!
+    chart.cacheDisplay(in: chart.bounds, to: rep)
+    return rep.tiffRepresentation!
+}
+chart.updatePoints(points)
+let plain = picture()
+chart.mouseMoved(with: NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 300, y: 150), modifierFlags: [], timestamp: 0,
+                                          windowNumber: 0, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!)
+let hovered = picture()
+check(hovered != plain, "滑鼠停在圖上會顯示提示")
+chart.updatePoints(points)
+check(picture() == hovered, "資料更新後提示仍在")
+chart.updatePoints(Array(points.suffix(2)))
+let fresh = ChartView(frame: chart.frame)
+fresh.updatePoints(Array(points.suffix(2)))
+let kept = picture()
+let rep = fresh.bitmapImageRepForCachingDisplay(in: fresh.bounds)!
+fresh.cacheDisplay(in: fresh.bounds, to: rep)
+check(kept == rep.tiffRepresentation!, "那一筆已不在範圍內就收起提示")
+
+print("介面狀態測試失敗 \(failures) 項")
+exit(failures == 0 ? 0 : 1)

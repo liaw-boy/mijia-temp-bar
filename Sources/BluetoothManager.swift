@@ -83,6 +83,7 @@ final class BluetoothManager: NSObject {
     private var sleepingAfterRead = Set<String>()     // 讀取成功後主動斷線的裝置 (斷線回呼時記錄「進入休眠」)
     private var scanReasons = Set<ScanReason>()
     private var isScanning = false
+    var isPoweredOn: Bool { centralManager.state == .poweredOn }
     private var schedulerTimer: Timer?
     private var lastTick = Date.distantPast
     var clock: () -> Date = Date.init  // 測試用：模擬系統時間被調整

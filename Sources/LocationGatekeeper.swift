@@ -243,7 +243,9 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
     /// 綁定指定 Wi-Fi SSID
     func setTargetWiFi(ssid: String, bindCurrentGateway: Bool = true) {
         self.targetWiFiSSID = ssid
-        if bindCurrentGateway {
+        // 讀得到 SSID 而且不是指定的那個：人在別的網路，眼前的路由器不能當成家裡的
+        let current = CWWiFiClient.shared().interface()?.ssid() ?? ""
+        if bindCurrentGateway, current.isEmpty || current.caseInsensitiveCompare(ssid) == .orderedSame {
             // 同步記下當前閘道 MAC，作為備援硬體特徵 (因應 macOS 隱私防護)
             let gateway = getCurrentGatewayInfo()
             if let mac = gateway.mac {

@@ -28,7 +28,7 @@ SWIFTC="${SWIFTC:-swiftc}"
 "$OUT"
 "$OUT" -AppleLocale zh_TW@calendar=roc  # 系統改用民國曆時結果要一樣
 
-# 居家感應與藍牙流程用到 CoreLocation / CoreWLAN / CoreBluetooth，只有 macOS 能編譯
+# 居家感應、藍牙流程與介面用到 AppKit / CoreLocation / CoreWLAN / CoreBluetooth，只有 macOS 能編譯
 if [ "$(uname)" = Darwin ]; then
     "$SWIFTC" -module-cache-path "${TMPDIR:-/tmp}/clang_cache" \
         Sources/LocationGatekeeper.swift \
@@ -49,4 +49,11 @@ if [ "$(uname)" = Darwin ]; then
         Tests/Bluetooth/main.swift \
         -o "$OUT-bluetooth"
     "$OUT-bluetooth"
+    # 介面：除了進入點與日誌 (換成替身) 之外的全部原始檔
+    "$SWIFTC" -module-cache-path "${TMPDIR:-/tmp}/clang_cache" \
+        $(ls Sources/*.swift | grep -v -e /main.swift -e /Logger.swift) \
+        Tests/UI/Stubs.swift \
+        Tests/UI/main.swift \
+        -o "$OUT-ui"
+    "$OUT-ui"
 fi

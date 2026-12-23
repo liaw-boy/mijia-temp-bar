@@ -49,6 +49,11 @@ enum DeviceDiscovery {
         }
     }
 
+    /// 掃描中的說明；waiting 是藍牙還不能用的原因 (關閉、未授權)，這時不會開始計時
+    static func progressText(newCount: Int, waiting: String?) -> String {
+        waiting.map { "等待藍牙：\($0)" } ?? "已找到 \(newCount) 台尚未加入的溫濕度計"
+    }
+
     static func label(_ c: DiscoveredDevice) -> String {
         var parts = [c.name, c.kind.title]
         if let rssi = c.rssi { parts.append("\(rssi) dBm") }

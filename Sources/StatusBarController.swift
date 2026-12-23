@@ -290,7 +290,7 @@ final class StatusBarController: NSObject {
         bluetoothManager.startDiscovery(
             onUpdate: { [weak self, weak window] found, progress in
                 guard let w = window, self?.searchWindow === w else { return }
-                w.update(found, progress: progress)
+                w.update(found, progress: progress, waiting: self?.bluetoothManager.isPoweredOn == true ? nil : self?.globalStatus)
             },
             onFinish: { [weak self, weak window] found in
                 guard let w = window, self?.searchWindow === w else { return }

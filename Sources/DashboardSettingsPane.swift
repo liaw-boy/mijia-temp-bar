@@ -376,9 +376,15 @@ extension DashboardWindowController {
                 }
             } else {
                 presenceStatusBadge.stringValue = isHome ? "狀態：已在居家大範圍內 · 正常運作" : "狀態：超出居家大範圍 · 藍牙停機休眠中"
-                presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.10, green: 0.55, blue: 0.25, alpha: 0.35).cgColor
-                presenceStatusBadge.layer?.borderColor = NSColor(red: 0.20, green: 0.85, blue: 0.40, alpha: 0.6).cgColor
-                presenceStatusBadge.textColor = NSColor(red: 0.35, green: 0.95, blue: 0.55, alpha: 1.0)
+                if isHome {
+                    presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.10, green: 0.55, blue: 0.25, alpha: 0.35).cgColor
+                    presenceStatusBadge.layer?.borderColor = NSColor(red: 0.20, green: 0.85, blue: 0.40, alpha: 0.6).cgColor
+                    presenceStatusBadge.textColor = NSColor(red: 0.35, green: 0.95, blue: 0.55, alpha: 1.0)
+                } else {
+                    presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.60, green: 0.35, blue: 0.05, alpha: 0.35).cgColor
+                    presenceStatusBadge.layer?.borderColor = NSColor(red: 0.95, green: 0.60, blue: 0.10, alpha: 0.6).cgColor
+                    presenceStatusBadge.textColor = NSColor(red: 1.0, green: 0.75, blue: 0.30, alpha: 1.0)
+                }
             }
         } else {
             presenceStatusBadge.stringValue = "狀態：持續運作模式 (未開啟在席感應，固定週期輪詢)"
@@ -472,6 +478,7 @@ extension DashboardWindowController {
             alert.messageText = "請輸入有效的 Wi-Fi 名稱"
             alert.informativeText = "請在輸入框填入您家中的 Wi-Fi 名稱 (SSID)。"
             alert.runModal()
+            wifiCheckbox.state = LocationGatekeeper.shared.isWiFiOnlyEnabled ? .on : .off  // 沒設定成功，開關退回原狀
             return
         }
 
@@ -627,6 +634,7 @@ extension DashboardWindowController {
         let devices = coordinator?.devices ?? []
         let primaryID = coordinator?.primaryID
         deviceRowIDs = devices.map(\.id)
+        deviceRowCaptions = [:]
 
         func small(_ title: String, _ width: CGFloat, _ action: Selector, tag: Int) -> NSButton {
             let b = NSButton(title: title, target: self, action: action)
@@ -647,6 +655,7 @@ extension DashboardWindowController {
             controls.append(small("移除…", 56, #selector(handleRowRemove(_:)), tag: i))
             let star = devices.count > 1 && isPrimary ? "  ★ 狀態列顯示中" : ""
             addRow(to: card, title: device.name + star, caption: deviceCaption(device.id), controls: controls)
+            deviceRowCaptions[device.id] = card.lastCaption
         }
         let search = small("搜尋新裝置…", 96, #selector(handleSearchDevices), tag: -1)
         addRow(to: card, title: devices.isEmpty ? "尚未加入裝置" : "加入其他溫濕度計",
@@ -659,7 +668,12 @@ extension DashboardWindowController {
         return "\(DisplayRules.formatTemp(r.temperature))° · \(DisplayRules.formatHum(r.humidity))% · 電量 \(r.batteryPercent)% · \(state.status)"
     }
 
-    /// 裝置清單或讀數改變時重建裝置列；高度改變時把下面的區塊一起移動
+    /// 讀數或狀態改變只換文字：重建按鈕會讓鍵盤與 VoiceOver 的焦點消失
+    func refreshDeviceCaption(_ id: String) {
+        deviceRowCaptions[id]?.stringValue = deviceCaption(id)
+    }
+
+    /// 裝置清單改變時重建裝置列；高度改變時把下面的區塊一起移動
     func reloadDeviceSection() {
         guard let card = deviceCard else { return }
         let oldHeight = card.frame.height

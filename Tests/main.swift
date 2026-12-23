@@ -275,6 +275,8 @@ do {
                                 DiscoveredDevice(id: A, name: "", kind: .stock, rssi: -70, measurement: nil)) ==
           DiscoveredDevice(id: A, name: "x", kind: .broadcast, rssi: -50, measurement: nil), "搜尋：合併")
     // 127 是藍牙規格的「沒有訊號值」，不是最強訊號
+    check(DeviceDiscovery.progressText(newCount: 0, waiting: "電腦藍牙已關閉") == "等待藍牙：電腦藍牙已關閉", "搜尋：藍牙沒開要說明原因")
+    check(DeviceDiscovery.progressText(newCount: 2, waiting: nil).contains("2 台"), "搜尋：掃描中顯示台數")
     check(DeviceDiscovery.candidate(id: A, name: "LYWSD03MMC", rssi: 127, serviceData: [:])?.rssi == nil, "搜尋：127 視為沒有訊號值")
 
     let payload = StatusFile.payload(devices: [DeviceRecord(id: A, name: "客廳", kind: .stock), DeviceRecord(id: B, name: "臥室", kind: .broadcast)],

@@ -75,6 +75,7 @@ final class DashboardWindowController: NSWindowController {
     // 4. 裝置與登入時自動啟動 (設定分頁)
     var deviceCard: SettingsSection?
     var deviceRowIDs: [String] = []   // 裝置列按鈕的 tag 對應的裝置
+    var deviceRowCaptions: [String: NSTextField] = [:]
     var launchAtLoginCheckbox: NSSwitch!
     var launchAtLoginCaption: NSTextField?
 
@@ -402,7 +403,7 @@ final class DashboardWindowController: NSWindowController {
     /// 某台裝置有新讀數或狀態 (由 StatusBarController 呼叫)
     func deviceStateChanged(_ id: String) {
         if id == selectedDeviceID { applySelectedState() }
-        reloadDeviceSection()  // 設定頁的裝置列顯示每台的讀數與狀態
+        refreshDeviceCaption(id)  // 設定頁的裝置列顯示每台的讀數與狀態
     }
 
     func applySelectedState() {

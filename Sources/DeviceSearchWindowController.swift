@@ -70,10 +70,10 @@ final class DeviceSearchWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// 掃描中的進度回報 (progress 0~1，藍牙就緒後才會前進)
-    func update(_ found: [DiscoveredDevice], progress value: Double) {
+    func update(_ found: [DiscoveredDevice], progress value: Double, waiting: String?) {
         let n = DeviceDiscovery.newCandidates(found, existingIDs: existingIDs()).count
         progress?.doubleValue = value
-        countLabel?.stringValue = "已找到 \(n) 台尚未加入的溫濕度計"
+        countLabel?.stringValue = DeviceDiscovery.progressText(newCount: n, waiting: waiting)
     }
 
     // MARK: - 階段二：勾選清單
