@@ -51,6 +51,16 @@ final class ChartView: CardView {
         return NSRect(x: 58, y: 34, width: bounds.width - (isOverview ? 112 : 78), height: bounds.height - 34 - (isOverview ? 38 : 20))
     }
 
+    // 圖是自己畫的，VoiceOver 看不到內容：唸出範圍內的最低與最高
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .image }
+    override func accessibilityLabel() -> String? { "歷史趨勢圖" }
+    override func accessibilityValue() -> Any? {
+        let temps = points.map(\.temperature), hums = points.map(\.humidity)
+        guard let tLow = temps.min(), let tHigh = temps.max(), let hLow = hums.min(), let hHigh = hums.max() else { return "尚無紀錄" }
+        return String(format: "溫度 %.1f 到 %.1f 度，濕度 %.0f 到 %.0f%%，共 %d 筆", tLow, tHigh, hLow, hHigh, points.count)
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let existing = trackingArea {

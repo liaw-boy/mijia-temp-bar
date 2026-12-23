@@ -170,5 +170,17 @@ _ = dashboard.rangePopUp.sendAction(dashboard.rangePopUp.action, to: dashboard)
 check(moves(dashboard.chartView) && dashboard.chartView.timeRange == 6 * 3600, "換時間範圍時圖表會動且立刻生效")
 Motion.isAllowed = whenVisible
 
+// VoiceOver：設定頁每個控制項都有名稱，同名按鈕要分得出是哪一列；圖表會唸出範圍
+for control in descendants(dashboard.settingsContentView) where control is NSSwitch || control is NSPopUpButton || (control as? NSTextField)?.isEditable == true {
+    check(control.accessibilityLabel()?.isEmpty == false, "設定頁控制項沒有名稱：\(control.className)")
+}
+let removeHelp = rowButtons().filter { ($0 as? NSButton)?.title == "移除…" }.map { $0.accessibilityHelp() ?? "" }
+check(removeHelp.count == 2 && removeHelp[0].hasPrefix(a.name) && removeHelp[1].hasPrefix(b.name), "「移除…」分得出是哪一台")
+for control in [dashboard.devicePopUp, dashboard.rangePopUp, dashboard.topSegmentedControl, dashboard.chartSegmentedControl] as [NSView] {
+    check(control.accessibilityLabel()?.isEmpty == false, "儀表板控制項沒有名稱")
+}
+chart.updatePoints(points)
+check(chart.accessibilityValue() as? String == "溫度 24.0 到 25.9 度，濕度 50 到 50%，共 20 筆", "圖表唸出範圍")
+
 print("介面狀態測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

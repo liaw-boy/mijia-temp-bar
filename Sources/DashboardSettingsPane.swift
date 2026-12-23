@@ -238,7 +238,8 @@ extension DashboardWindowController {
             let w = c.frame.width
             right -= w
             c.frame.origin = NSPoint(x: right, y: y + (rowH - c.frame.height) / 2)
-            if c is NSSwitch { c.setAccessibilityLabel(title) }
+            // 按鈕唸自己的文字，再補上是哪一列的 (每台裝置都有「移除…」)；其他控制項沒有文字，用列名當名稱
+            if c is NSButton, !(c is NSPopUpButton) { c.setAccessibilityHelp(title) } else { c.setAccessibilityLabel(title) }
             card.addSubview(c)
             right -= 8
         }

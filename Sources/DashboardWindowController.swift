@@ -144,6 +144,7 @@ final class DashboardWindowController: NSWindowController {
         devicePopUp.target = self
         devicePopUp.action = #selector(handleDeviceSelected)
         devicePopUp.toolTip = "選擇要查看的裝置"
+        devicePopUp.setAccessibilityLabel("裝置")
         headerBar.addSubview(devicePopUp)
 
         // 下拉選單只決定儀表板看哪一台；按這個按鈕才改狀態列顯示的主裝置 (只有一台時隱藏，放在右側時間下方)
@@ -177,6 +178,7 @@ final class DashboardWindowController: NSWindowController {
         )
         topSegmentedControl.frame = NSRect(x: 255, y: 10, width: 200, height: 28)  // 置中
         topSegmentedControl.selectedSegment = 0
+        topSegmentedControl.setAccessibilityLabel("分頁")
         headerBar.addSubview(topSegmentedControl)
 
         // 最右側最後更新時間
@@ -244,6 +246,7 @@ final class DashboardWindowController: NSWindowController {
         )
         chartSegmentedControl.frame = NSRect(x: 120, y: chartHeaderY - 2, width: 310, height: 26)
         chartSegmentedControl.selectedSegment = 0
+        chartSegmentedControl.setAccessibilityLabel("圖表內容")
         dashboardContainerView.addSubview(chartSegmentedControl)
 
         rangePopUp = NSPopUpButton(frame: NSRect(x: 436, y: chartHeaderY - 2, width: 90, height: 26), pullsDown: false)
@@ -251,6 +254,7 @@ final class DashboardWindowController: NSWindowController {
         rangePopUp.selectItem(at: 1)
         rangePopUp.target = self
         rangePopUp.action = #selector(handleRangeChanged)
+        rangePopUp.setAccessibilityLabel("圖表時間範圍")
         dashboardContainerView.addSubview(rangePopUp)
 
         exportButton = NSButton(frame: NSRect(x: 532, y: chartHeaderY - 2, width: 86, height: 26))
@@ -446,6 +450,7 @@ final class DashboardWindowController: NSWindowController {
         let (text, reachable) = statusInfo()
         statusDotLabel.stringValue = "● \(text)"
         statusDotLabel.toolTip = text
+        statusDotLabel.setAccessibilityValue(text)  // 不唸前面的圓點
         switch reachable {
         case true?: statusDotLabel.textColor = .metricBattery
         case false?: statusDotLabel.textColor = .statusAttention
