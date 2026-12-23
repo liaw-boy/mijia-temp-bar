@@ -203,135 +203,49 @@ class TrayIconWriter:
         return str(path)
 
 
-# MARK: - App 圖示 (移植自 generate_icon.swift 的 Google Stitch「Vibe Design」)
-
-def _soft_shadow(cr: cairo.Context, x: float, y: float, w: float, h: float, r: float,
-                 dy: float, blur: float, alpha: float) -> None:
-    # Cairo 沒有內建陰影模糊：先在縮小的遮罩上畫出形狀，再以雙線性濾波放大，得到柔和邊緣
-    k = max(1.0, blur)
-    matrix = cr.get_matrix()
-    width = int(math.ceil(cr.get_target().get_width() / k)) + 1
-    height = int(math.ceil(cr.get_target().get_height() / k)) + 1
-    mask = cairo.ImageSurface(cairo.FORMAT_A8, width, height)
-    mcr = cairo.Context(mask)
-    mcr.scale(1.0 / k, 1.0 / k)
-    mcr.transform(matrix)
-    rounded_rect(mcr, x, y + dy, w, h, r)
-    mcr.fill()
-
-    cr.save()
-    cr.identity_matrix()
-    cr.scale(k, k)
-    pattern = cairo.SurfacePattern(mask)
-    pattern.set_filter(cairo.FILTER_BILINEAR)
-    cr.set_source_rgba(0.02, 0.03, 0.08, alpha)
-    cr.mask(pattern)
-    cr.restore()
-
+# MARK: - App 圖示 (與 generate_icon.swift 同一張圖：房子裡一支溫度計，單色平塗，1024 格線)
 
 def render_app_icon(px: int) -> cairo.ImageSurface:
-    s = float(px)
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, px, px)
     cr = cairo.Context(surface)
-    # 以 CoreGraphics 座標系 (原點在左下、Y 軸向上) 繪製，與原版 Swift 腳本保持一致
-    cr.translate(0, s)
-    cr.scale(1, -1)
+    cr.scale(px / 1024.0, px / 1024.0)
 
-    pad = s * 0.095
-    rx, ry, rw = pad, pad, s - pad * 2
-    corner = rw * 0.225
+    def fill(color: int) -> None:
+        cr.set_source_rgb((color >> 16 & 0xFF) / 255.0, (color >> 8 & 0xFF) / 255.0, (color & 0xFF) / 255.0)
+        cr.fill()
 
-    # 1. 外部柔和立體投影
-    _soft_shadow(cr, rx, ry, rw, rw, corner, dy=-s * 0.03, blur=s * 0.06, alpha=0.65)
+    def quad_to(cx: float, cy: float, x: float, y: float) -> None:  # Cairo 只有三次曲線
+        x0, y0 = cr.get_current_point()
+        cr.curve_to(x0 + (cx - x0) * 2 / 3, y0 + (cy - y0) * 2 / 3, x + (cx - x) * 2 / 3, y + (cy - y) * 2 / 3, x, y)
 
-    # 2~3. 底板裁切 + 黑曜石漸層背景 (#131B2E -> #080A12)
-    cr.save()
-    rounded_rect(cr, rx, ry, rw, rw, corner)
-    cr.clip()
-    bg = cairo.LinearGradient(s * 0.1, s * 0.9, s * 0.9, s * 0.1)
-    bg.add_color_stop_rgb(0.0, 0.08, 0.11, 0.18)
-    bg.add_color_stop_rgb(1.0, 0.03, 0.04, 0.07)
-    cr.set_source(bg)
-    cr.paint()
+    # 1. 底板
+    rounded_rect(cr, 100, 100, 824, 824, 186)
+    fill(0xBFDCE3)
 
-    # 4. 微型點陣網格紋理
-    step = rw / 10.0
-    for xi in range(1, 10):
-        for yi in range(1, 10):
-            px_, py_ = rx + xi * step, ry + yi * step
-            dist = math.hypot(px_ - s * 0.5, py_ - s * 0.5) / (s * 0.4)
-            alpha = max(0.0, (1.0 - dist) * 0.10)
-            if alpha > 0:
-                cr.arc(px_, py_, s * 0.005, 0, math.pi * 2)
-                cr.set_source_rgba(0.5, 0.65, 0.9, alpha)
-                cr.fill()
+    # 2. 房子
+    cr.move_to(512, 226)
+    cr.line_to(812, 480)
+    quad_to(826, 494, 806, 500)
+    cr.line_to(752, 500)
+    cr.line_to(752, 760)
+    quad_to(752, 796, 716, 796)
+    cr.line_to(308, 796)
+    quad_to(272, 796, 272, 760)
+    cr.line_to(272, 500)
+    cr.line_to(218, 500)
+    quad_to(198, 494, 212, 480)
+    cr.close_path()
+    fill(0xFFFFFF)
 
-    # 5. 暖橙 + 電光青雙向霓虹光暈
-    for (cx, cy, radius, inner, outer) in (
-        (0.35, 0.62, 0.38, (1.0, 0.35, 0.20, 0.35), (1.0, 0.20, 0.40, 0.0)),
-        (0.65, 0.40, 0.40, (0.0, 0.85, 1.0, 0.30), (0.25, 0.40, 1.0, 0.0)),
-    ):
-        glow = cairo.RadialGradient(s * cx, s * cy, 0, s * cx, s * cy, s * radius)
-        glow.add_color_stop_rgba(0.0, *inner)
-        glow.add_color_stop_rgba(1.0, *outer)
-        cr.set_source(glow)
-        cr.paint()
-
-    # 6. 懸浮氣候膠囊卡片
-    card_w = s * 0.52
-    card_x = (s - card_w) * 0.5
-    card_y = (s - card_w) * 0.5 - s * 0.01
-    card_r = card_w * 0.35
-    _soft_shadow(cr, card_x, card_y, card_w, card_w, card_r, dy=-s * 0.02, blur=s * 0.045, alpha=0.55)
-    rounded_rect(cr, card_x, card_y, card_w, card_w, card_r)
-    cr.set_source_rgba(0.12, 0.15, 0.24, 0.75)
-    cr.fill_preserve()
-    cr.set_line_width(s * 0.016)
-    cr.set_source_rgba(0.35, 0.60, 1.0, 0.35)
-    cr.stroke()
-
-    # 7. 雙環氣候指標 (左：溫度熱能環，右：濕度水漾環)
-    icx, icy = card_x + card_w / 2, card_y + card_w / 2
-    cr.set_line_width(s * 0.048)
-    cr.set_line_cap(cairo.LINE_CAP_ROUND)
-    cr.set_source_rgba(1.0, 0.40, 0.22, 0.95)
-    cr.arc(icx - s * 0.04, icy + s * 0.03, s * 0.13, math.pi * 0.2, math.pi * 1.5)
-    cr.stroke()
-    cr.set_source_rgba(0.05, 0.88, 0.98, 0.95)
-    cr.arc(icx + s * 0.04, icy - s * 0.03, s * 0.13, math.pi * 1.2, math.pi * 0.5)
-    cr.stroke()
-
-    # 7.3 中心平衡光點
-    halo = cairo.RadialGradient(icx, icy, s * 0.015, icx, icy, s * 0.045)
-    halo.add_color_stop_rgba(0.0, 1, 1, 1, 0.6)
-    halo.add_color_stop_rgba(1.0, 1, 1, 1, 0.0)
-    cr.set_source(halo)
-    cr.arc(icx, icy, s * 0.045, 0, math.pi * 2)
-    cr.fill()
-    cr.set_source_rgba(1, 1, 1, 0.95)
-    cr.arc(icx, icy, s * 0.022, 0, math.pi * 2)
-    cr.fill()
-
-    # 8. 角落十字標記
-    mark, inset = s * 0.022, s * 0.16
-    cr.set_line_width(s * 0.008)
-    cr.set_line_cap(cairo.LINE_CAP_BUTT)
-    cr.set_source_rgba(1, 1, 1, 0.22)
-    for cx, cy in ((rx + inset, ry + inset), (rx + rw - inset, ry + inset),
-                   (rx + inset, ry + rw - inset), (rx + rw - inset, ry + rw - inset)):
-        cr.move_to(cx - mark / 2, cy)
-        cr.line_to(cx + mark / 2, cy)
-        cr.move_to(cx, cy - mark / 2)
-        cr.line_to(cx, cy + mark / 2)
-    cr.stroke()
-
-    # 9. 頂層極細邊緣倒角光
-    rounded_rect(cr, rx, ry, rw, rw, corner)
-    cr.set_line_width(s * 0.014)
-    cr.set_source_rgba(1, 1, 1, 0.18)
-    cr.stroke()
-    cr.restore()
-
+    # 3. 溫度計：外殼、紅色球部與液柱
+    rounded_rect(cr, 456, 364, 112, 320, 56)
+    fill(0x2E4750)
+    rounded_rect(cr, 408, 570, 208, 208, 104)
+    fill(0x2E4750)
+    rounded_rect(cr, 444, 604, 136, 136, 68)
+    fill(0xD9503F)
+    rounded_rect(cr, 488, 470, 48, 190, 24)
+    fill(0xD9503F)
     return surface
 
 

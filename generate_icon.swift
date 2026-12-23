@@ -7,7 +7,7 @@ let fm = FileManager.default
 try? fm.removeItem(atPath: iconsetPath)
 try fm.createDirectory(atPath: iconsetPath, withIntermediateDirectories: true)
 
-/// 深色圓角底 + 平滑趨勢曲線 + 發光端點的 AppIcon 渲染器
+/// 淺藍底、白色房子裡一支溫度計，全部單色平塗；座標取自 1024 格線 (原點在左上)
 func renderIcon(pixelSize: Int) -> Data? {
     let s = CGFloat(pixelSize)
     guard let rep = NSBitmapImageRep(
@@ -27,111 +27,43 @@ func renderIcon(pixelSize: Int) -> Data? {
 
     ctx.setAllowsAntialiasing(true)
     ctx.setShouldAntialias(true)
-    let space = CGColorSpaceCreateDeviceRGB()
-
-    let pad = s * 0.09
-    let rect = CGRect(x: pad, y: pad, width: s - pad * 2, height: s - pad * 2)
-    let corner = rect.width * 0.225
-    let squircle = CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)
-
-    // 1. 外部投影
-    ctx.saveGState()
-    ctx.setShadow(
-        offset: CGSize(width: 0, height: -s * 0.03),
-        blur: s * 0.055,
-        color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.35)
-    )
-    ctx.addPath(squircle)
-    ctx.setFillColor(CGColor(red: 0.08, green: 0.09, blue: 0.13, alpha: 1))
-    ctx.fillPath()
-    ctx.restoreGState()
-
-    // 2. 深色背景漸層
-    ctx.saveGState()
-    ctx.addPath(squircle)
-    ctx.clip()
-    let bg = CGGradient(colorsSpace: space, colors: [
-        CGColor(red: 0.14, green: 0.16, blue: 0.22, alpha: 1),
-        CGColor(red: 0.05, green: 0.06, blue: 0.09, alpha: 1)
-    ] as CFArray, locations: [0, 1])!
-    ctx.drawLinearGradient(bg, start: CGPoint(x: rect.minX, y: rect.maxY), end: CGPoint(x: rect.maxX, y: rect.minY), options: [])
-
-    // 3. 淡淡的水平參考線
-    ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.06))
-    ctx.setLineWidth(max(1, s * 0.004))
-    for i in 1...3 {
-        let gy = rect.minY + rect.height * (0.22 + 0.18 * CGFloat(i))
-        ctx.move(to: CGPoint(x: rect.minX + rect.width * 0.12, y: gy))
-        ctx.addLine(to: CGPoint(x: rect.maxX - rect.width * 0.12, y: gy))
+    ctx.translateBy(x: 0, y: s)
+    ctx.scaleBy(x: s / 1024, y: -s / 1024)
+    func fill(_ hex: Int, _ path: CGPath) {
+        ctx.setFillColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        ctx.addPath(path)
+        ctx.fillPath()
     }
-    ctx.strokePath()
-
-    // 4. 趨勢曲線 (Catmull-Rom 轉 Bezier 的平滑折線)
-    let ys: [CGFloat] = [0.30, 0.40, 0.34, 0.52, 0.47, 0.66, 0.78]
-    let x0 = rect.minX + rect.width * 0.14
-    let x1 = rect.maxX - rect.width * 0.14
-    let pts: [CGPoint] = ys.enumerated().map { i, v in
-        CGPoint(x: x0 + (x1 - x0) * CGFloat(i) / CGFloat(ys.count - 1), y: rect.minY + rect.height * v)
+    func rounded(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat) -> CGPath {
+        CGPath(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerWidth: r, cornerHeight: r, transform: nil)
     }
-    let curve = CGMutablePath()
-    curve.move(to: pts[0])
-    for i in 0..<(pts.count - 1) {
-        let p0 = pts[max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[min(i + 2, pts.count - 1)]
-        let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6)
-        let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6)
-        curve.addCurve(to: p2, control1: c1, control2: c2)
-    }
+    func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> CGPath { rounded(x - r, y - r, r * 2, r * 2, r) }
+    func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
 
-    // 4.1 曲線下方的漸層填色
-    ctx.saveGState()
-    let area = CGMutablePath()
-    area.addPath(curve)
-    area.addLine(to: CGPoint(x: pts.last!.x, y: rect.minY + rect.height * 0.16))
-    area.addLine(to: CGPoint(x: pts[0].x, y: rect.minY + rect.height * 0.16))
-    area.closeSubpath()
-    ctx.addPath(area)
-    ctx.clip()
-    let fill = CGGradient(colorsSpace: space, colors: [
-        CGColor(red: 1.0, green: 0.48, blue: 0.12, alpha: 0.30),
-        CGColor(red: 1.0, green: 0.48, blue: 0.12, alpha: 0.0)
-    ] as CFArray, locations: [0, 1])!
-    ctx.drawLinearGradient(fill, start: CGPoint(x: 0, y: rect.minY + rect.height * 0.8), end: CGPoint(x: 0, y: rect.minY + rect.height * 0.16), options: [])
-    ctx.restoreGState()
+    // 1. 底板
+    fill(0xBFDCE3, rounded(100, 100, 824, 824, 186))
 
-    // 4.2 曲線本體：左藍 → 右橙，帶柔光
-    ctx.saveGState()
-    ctx.setShadow(offset: .zero, blur: s * 0.03, color: CGColor(red: 1.0, green: 0.55, blue: 0.2, alpha: 0.7))
-    ctx.setLineWidth(s * 0.045)
-    ctx.setLineCap(.round)
-    ctx.setLineJoin(.round)
-    ctx.addPath(curve)
-    ctx.replacePathWithStrokedPath()
-    ctx.clip()
-    let stroke = CGGradient(colorsSpace: space, colors: [
-        CGColor(red: 0.05, green: 0.68, blue: 1.0, alpha: 1),
-        CGColor(red: 1.0, green: 0.48, blue: 0.12, alpha: 1)
-    ] as CFArray, locations: [0, 1])!
-    ctx.drawLinearGradient(stroke, start: CGPoint(x: x0, y: 0), end: CGPoint(x: x1, y: 0), options: [])
-    ctx.restoreGState()
+    // 2. 房子
+    let house = CGMutablePath()
+    house.move(to: point(512, 226))
+    house.addLine(to: point(812, 480))
+    house.addQuadCurve(to: point(806, 500), control: point(826, 494))
+    house.addLine(to: point(752, 500))
+    house.addLine(to: point(752, 760))
+    house.addQuadCurve(to: point(716, 796), control: point(752, 796))
+    house.addLine(to: point(308, 796))
+    house.addQuadCurve(to: point(272, 760), control: point(272, 796))
+    house.addLine(to: point(272, 500))
+    house.addLine(to: point(218, 500))
+    house.addQuadCurve(to: point(212, 480), control: point(198, 494))
+    house.closeSubpath()
+    fill(0xFFFFFF, house)
 
-    // 5. 端點發光圓點
-    let end = pts.last!
-    let r = s * 0.05
-    ctx.saveGState()
-    ctx.setShadow(offset: .zero, blur: s * 0.05, color: CGColor(red: 1.0, green: 0.55, blue: 0.2, alpha: 0.95))
-    ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-    ctx.fillEllipse(in: CGRect(x: end.x - r, y: end.y - r, width: r * 2, height: r * 2))
-    ctx.restoreGState()
-
-    ctx.restoreGState()
-
-    // 6. 邊緣高光
-    ctx.saveGState()
-    ctx.addPath(squircle)
-    ctx.setLineWidth(s * 0.008)
-    ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.12))
-    ctx.strokePath()
-    ctx.restoreGState()
+    // 3. 溫度計：外殼、紅色球部與液柱
+    fill(0x2E4750, rounded(456, 364, 112, 320, 56))
+    fill(0x2E4750, circle(512, 674, 104))
+    fill(0xD9503F, circle(512, 672, 68))
+    fill(0xD9503F, rounded(488, 470, 48, 190, 24))
 
     guard let cgImage = ctx.makeImage() else { return nil }
     return NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:])
