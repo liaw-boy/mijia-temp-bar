@@ -8,6 +8,7 @@ from mijia_temp_bar.devices import (
     add_devices,
     clean_name,
     default_name,
+    export_file_name,
     file_id,
     normalize_id,
     parse_devices,
@@ -97,6 +98,15 @@ class ListOperationTests(unittest.TestCase):
         self.assertEqual(resolve_primary(both, "missing"), A)
         self.assertEqual(resolve_primary(both, None), A)
         self.assertIsNone(resolve_primary((), A))
+
+
+class ExportFileNameTests(unittest.TestCase):
+    def test_uses_name_never_the_address(self):
+        address = "A4:C1:38:00:00:01"
+        self.assertEqual(export_file_name("客廳 1/2", address, 7), "mijia_temp_history_客廳_1_2_7.csv")
+        for name in ("", "../"):
+            made = export_file_name(name, address, 7)
+            self.assertRegex(made, r"^mijia_temp_history_[0-9a-f]{8}_7\.csv$")
 
 
 if __name__ == "__main__":

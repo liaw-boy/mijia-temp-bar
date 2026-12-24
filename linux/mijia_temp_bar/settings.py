@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import stat
 import tempfile
 import threading
 import time
@@ -22,20 +23,37 @@ def xdg_dir(env: str, fallback: str) -> Path:
 CONFIG_DIR = xdg_dir("XDG_CONFIG_HOME", ".config") / APP_DIR_NAME
 DATA_DIR = xdg_dir("XDG_DATA_HOME", ".local/share") / APP_DIR_NAME
 STATE_DIR = xdg_dir("XDG_STATE_HOME", ".local/state") / APP_DIR_NAME
+
+
+def private_dir(path: Path) -> Path:
+    """共用的 /tmp 裡別人可能先建好同名資料夾或連結：確認是自己的、只有自己能進，否則另開一個。"""
+    try:
+        os.mkdir(path, 0o700)
+    except OSError:
+        pass
+    try:
+        info = os.lstat(path)
+        if stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700:
+            return path
+    except OSError:
+        pass
+    return Path(tempfile.mkdtemp(prefix=f"{path.name}-", dir=path.parent))
+
+
 def _runtime_dir() -> Path:
     base = os.environ.get("XDG_RUNTIME_DIR")
     if base:
-        return Path(base) / APP_DIR_NAME
-    # 沒有 XDG_RUNTIME_DIR 時退回暫存目錄，加上 uid 並在使用處以 0700 建立，避免共用 /tmp 被他人讀寫
-    return Path(tempfile.gettempdir()) / f"{APP_DIR_NAME}-{os.getuid()}"
+        path = Path(base) / APP_DIR_NAME
+        try:
+            path.mkdir(mode=0o700, parents=True, exist_ok=True)
+            os.chmod(path, 0o700)
+        except OSError:
+            pass
+        return path
+    return private_dir(Path(tempfile.gettempdir()) / f"{APP_DIR_NAME}-{os.getuid()}")
 
 
 RUNTIME_DIR = _runtime_dir()
-try:
-    RUNTIME_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(RUNTIME_DIR, 0o700)
-except OSError:
-    pass
 
 
 def atomic_write_text(path: Path, text: str) -> None:
