@@ -106,7 +106,7 @@ python3 -m unittest
 | 偏好設定 (含裝置清單 `Devices`、主裝置 `PrimaryDeviceID`) | UserDefaults | `~/.config/mijia-temp-bar/settings.json` |
 | 歷史數據 (每台一個檔) | `~/Library/Application Support/MijiaTempBar/history/<裝置>.json` | `~/.local/share/mijia-temp-bar/history/<藍牙位址>.json` |
 | 除錯日誌 | `~/Library/Logs/MijiaTempBar/mijia_temp_bar.log` | `~/.local/state/mijia-temp-bar/mijia_temp_bar.log` |
-| 即時狀態 JSON (頂層為狀態列顯示的那台，`devices` 陣列為每一台) | `~/Library/Application Support/MijiaTempBar/mijia_status.json` | `$XDG_RUNTIME_DIR/mijia-temp-bar/mijia_status.json` |
+| 即時狀態 JSON (頂層為狀態列顯示的那台，`devices` 陣列為每一台) | `~/Library/Application Support/MijiaTempBar/mijia_status.json` | `$XDG_RUNTIME_DIR/mijia-temp-bar/mijia_status.json`；沒有設定 `XDG_RUNTIME_DIR` 時為 `~/.local/state/mijia-temp-bar/runtime/mijia_status.json` |
 
 **從單一裝置版本升級**：第一次啟動會把原本記住的那台 (`TargetAddress`) 加入清單並設為主裝置，舊的 `history.json` 複製到新的每台歷史檔；舊設定鍵與舊檔都保留不動，另存一份 `settings.pre-multidevice.json` 備份。
 
@@ -118,7 +118,7 @@ python3 -m unittest
 - **一直顯示「搜尋溫濕度計中」**：確認電腦藍牙已開啟（`bluetoothctl show`）、溫濕度計在附近，且沒有被手機米家 App 等其他裝置連線佔用。
 - **換了另一台或想多加一台**：從選單「搜尋新裝置…」勾選加入；不要的那台從它的子選單「移除此裝置…」（歷史檔會保留）。
 - **搜尋不到**：原廠韌體的溫濕度計同一時間只能有一個藍牙連線，請先關閉手機米家 App；開源韌體請確認廣播未加密。
-- **詳細連線紀錄**：查看 `~/.local/state/mijia-temp-bar/mijia_temp_bar.log`。
+- **詳細連線紀錄**：查看 `~/.local/state/mijia-temp-bar/mijia_temp_bar.log`。貼到問題回報前請先檢查：舊版寫下的日誌 (含 `.log.1`、`.log.2`) 可能有完整的藍牙位址。
 
 ---
 

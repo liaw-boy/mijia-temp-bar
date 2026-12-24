@@ -102,6 +102,15 @@ class PerDeviceHistoryTests(unittest.TestCase):
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].read_text(encoding="utf-8"), "{broken")
 
+    def test_original_is_kept_when_it_cannot_be_set_aside(self):
+        self.base.mkdir(parents=True)
+        path = self.base / "A4C138000001.json"
+        path.write_text("{broken", encoding="utf-8")
+        with mock.patch("mijia_temp_bar.history.copy_without_overwrite", return_value=False):  # 同名備份已存在
+            history = HistoryManager(path)
+        history.add_point(20.0, 50.0, 3.0, 100, timestamp=1.0)
+        self.assertEqual(path.read_text(encoding="utf-8"), "{broken")
+
     def test_non_utf8_file_is_set_aside_not_crash(self):
         self.base.mkdir(parents=True)
         path = self.base / "A4C138000001.json"
@@ -116,6 +125,16 @@ class PerDeviceHistoryTests(unittest.TestCase):
         history = HistoryManager(path)
         history.add_point(20.0, 50.0, 3.0, 100, timestamp=1.0)
         self.assertTrue(path.is_dir())
+
+    def test_replace_all_reports_whether_it_was_saved(self):
+        path = self.base / "A4C138000001.json"
+        history = HistoryManager(path)
+        self.assertTrue(history.replace_all([]))
+        with mock.patch("mijia_temp_bar.history.atomic_write_text", side_effect=OSError("full")):
+            self.assertFalse(history.replace_all([]))
+        path.unlink()
+        path.mkdir()
+        self.assertFalse(HistoryManager(path).replace_all([]))  # 讀不到的檔案不寫入
 
 
 if __name__ == "__main__":

@@ -1,0 +1,290 @@
+import AppKit
+
+// 儀表板與設定頁的狀態測試：不顯示視窗、不搶焦點，資料都是虛構的
+
+var failures = 0
+func check(_ ok: Bool, _ name: String, line: Int = #line) {
+    if !ok { failures += 1; print("✗ \(name) (main.swift:\(line))") }
+}
+func descendants(_ view: NSView) -> [NSView] { view.subviews.flatMap { [$0] + descendants($0) } }
+
+NSApplication.shared.setActivationPolicy(.prohibited)
+let gatekeeper = LocationGatekeeper.shared
+gatekeeper.readGateway = { NetworkSignature(gatewayIP: "192.0.2.1", gatewayMAC: "02:00:00:00:00:01") }
+/// 路由器在背景讀：等判斷完 (最多 10 秒)
+func waitForGateway() {
+    let deadline = Date().addingTimeInterval(10)
+    while gatekeeper.isReadingGateway, Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+    check(!gatekeeper.isReadingGateway, "路由器沒有在時限內讀完")
+}
+
+let a = DeviceRecord(id: "00000000-0000-0000-0000-0000000000A1", name: "測試書房", kind: .stock)
+let b = DeviceRecord(id: "00000000-0000-0000-0000-0000000000B2", name: "測試臥室", kind: .broadcast)
+let coordinator = FakeCoordinator()
+coordinator.devices = [a, b]
+coordinator.primaryID = a.id
+let dashboard = DashboardWindowController()
+dashboard.coordinator = coordinator
+dashboard.reloadDevices()
+dashboard.switchTab(.settings)
+
+// 沒有 Wi-Fi 名稱時打開開關：跳出說明後，開關要回到關閉
+dashboard.wifiCheckbox.performClick(nil)
+check(NSAlert.shown == ["請輸入有效的 Wi-Fi 名稱"], "沒有 Wi-Fi 名稱會說明")
+check(!gatekeeper.isWiFiOnlyEnabled && dashboard.wifiCheckbox.state == .off, "沒有設定成功，開關不能停在開啟")
+
+// 人在別的網路時輸入家裡的 Wi-Fi 名稱：不能把眼前的路由器當成家裡的
+CWWiFiClient.currentSSID = "Example-Office"
+gatekeeper.setTargetWiFi(ssid: "Example-Home")
+waitForGateway()
+check(gatekeeper.homeGatewayMAC == nil && !gatekeeper.isInHomeArea, "在別的網路設定時不綁定目前的路由器")
+CWWiFiClient.currentSSID = "Example-Home"
+gatekeeper.setTargetWiFi(ssid: "Example-Home")
+waitForGateway()
+check(gatekeeper.homeGatewayMAC != nil && gatekeeper.isInHomeArea, "連著指定網路時綁定路由器")
+
+// 關掉「同時比對路由器 MAC」：重新載入設定後仍是關的，且名稱不符就停機；地理圍欄用的路由器不清掉
+dashboard.wifiBindGatewayCheckbox.performClick(nil)
+waitForGateway()
+dashboard.reloadSettingsValues()
+waitForGateway()
+check(dashboard.wifiBindGatewayCheckbox.state == .off, "路由器比對可以關掉")
+CWWiFiClient.currentSSID = "Example-Office"
+gatekeeper.checkCurrentStatus()
+waitForGateway()
+check(!gatekeeper.isInHomeArea && gatekeeper.homeGatewayMAC != nil, "關掉後只看 Wi-Fi 名稱")
+dashboard.wifiBindGatewayCheckbox.performClick(nil)
+waitForGateway()
+check(gatekeeper.isInHomeArea && dashboard.wifiBindGatewayCheckbox.state == .on, "再打開就立刻用路由器判斷")
+dashboard.wifiBindGatewayCheckbox.performClick(nil)
+waitForGateway()
+gatekeeper.homeGatewayMAC = nil
+CWWiFiClient.currentSSID = "Example-Home"
+gatekeeper.setTargetWiFi(ssid: "Example-Home")
+waitForGateway()
+check(gatekeeper.isInHomeArea && gatekeeper.homeGatewayMAC == nil, "關掉時不記住目前的路由器")
+dashboard.wifiBindGatewayCheckbox.performClick(nil)
+waitForGateway()
+gatekeeper.clearWiFiSettings()
+waitForGateway()
+
+// 停機中的說明不能用「正常」的綠色
+UserDefaults.standard.values = ["GeofenceEnabled": true, "HomeGatewayMAC": "02:00:00:00:00:02"]
+gatekeeper.checkCurrentStatus()
+waitForGateway()
+dashboard.updatePresenceStatus()
+let badge = dashboard.presenceStatusBadge!
+check(badge.stringValue.contains("暫停讀取"), "離家時寫明暫停")
+check(badge.textColor == .statusAttention, "停機用橘色")
+check(dashboard.wifiGatewayInfoLabel.stringValue.contains("02:00:00:00:00:01"), "設定頁顯示讀到的路由器")
+
+// 讀不到位置而暫停：要說明原因與怎麼處理，不能只說不在家
+UserDefaults.standard.values = ["GeofenceEnabled": true, "HomeLatitude": 10.0, "HomeLongitude": 20.0]
+gatekeeper.checkCurrentStatus()
+waitForGateway()
+dashboard.updatePresenceStatus()
+check(badge.stringValue.contains("讀不到目前位置") && badge.stringValue.contains("系統設定"), "說明讀不到位置：\(badge.stringValue)")
+
+// 狀態更新只改文字，不重建按鈕 (重建會讓鍵盤與 VoiceOver 的焦點消失)
+func rowButtons() -> [NSView] { descendants(dashboard.deviceCard!).filter { $0 is NSButton } }
+let before = rowButtons()
+coordinator.states[a.id] = DeviceState().withStatus("更新數據連線中...", reachable: nil)
+dashboard.deviceStateChanged(a.id)
+check(rowButtons() == before, "狀態更新不重建裝置列按鈕")
+check(descendants(dashboard.deviceCard!).contains { ($0 as? NSTextField)?.stringValue == "更新數據連線中..." }, "裝置列顯示新狀態")
+
+// 新讀數進來時，滑鼠停著的提示要留著
+let start = Date().addingTimeInterval(-19 * 300)
+let points = (0..<20).map {
+    HistoryPoint(timestamp: start.addingTimeInterval(Double($0) * 300), temperature: 24 + Double($0) / 10, humidity: 50, voltage: 3, batteryPercent: 80)
+}
+let chart = ChartView(frame: NSRect(x: 0, y: 0, width: 710, height: 370))
+func picture() -> Data {
+    let rep = chart.bitmapImageRepForCachingDisplay(in: chart.bounds)!
+    chart.cacheDisplay(in: chart.bounds, to: rep)
+    return rep.tiffRepresentation!
+}
+chart.updatePoints(points)
+let plain = picture()
+let mouse = NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 300, y: 150), modifierFlags: [], timestamp: 0,
+                               windowNumber: 0, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!
+chart.mouseMoved(with: mouse)
+check(picture() != plain, "滑鼠停在圖上會顯示提示")
+// 圖表右端是現在，每次更新都會動一點：跟滑鼠移開後的同一張圖比，不跟更新前的比
+chart.updatePoints(points)
+let updated = picture()
+chart.mouseExited(with: mouse)
+check(picture() != updated, "資料更新後提示仍在")
+chart.mouseMoved(with: mouse)
+chart.updatePoints(Array(points.suffix(2)))
+let kept = picture()
+chart.mouseExited(with: mouse)
+check(picture() == kept, "那一筆已不在範圍內就收起提示")
+
+// 狀態列數字跟著狀態列的深淺，不跟 App 的外觀 (淺色模式配深色桌布時狀態列是深的)
+func brightness(of image: NSImage, on look: NSAppearance.Name) -> CGFloat {
+    let view = NSImageView(frame: NSRect(origin: .zero, size: image.size))
+    view.image = image
+    view.appearance = NSAppearance(named: look)
+    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: rep)
+    var total: CGFloat = 0, count: CGFloat = 0
+    for x in rep.pixelsWide * 32 / Int(image.size.width)..<rep.pixelsWide {  // 膠囊右邊的數字
+        for y in 0..<rep.pixelsHigh {
+            if let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), c.alphaComponent > 0.9 { total += c.brightnessComponent; count += 1 }
+        }
+    }
+    return total / max(count, 1)
+}
+for app in [NSAppearance.Name.aqua, .darkAqua] {
+    NSApp.appearance = NSAppearance(named: app)
+    let image = StatusItemRenderer.makeStatsBadgeImage(temp: "24.6°", hum: "58%")
+    check(brightness(of: image, on: .darkAqua) > 0.8, "深色狀態列用淺色數字 (App: \(app.rawValue))")
+    check(brightness(of: image, on: .aqua) < 0.3, "淺色狀態列用深色數字 (App: \(app.rawValue))")
+}
+NSApp.appearance = nil
+
+// 深淺兩種外觀下，文字對兩種底色的對比都要有 4.5:1
+func luminance(_ color: NSColor) -> CGFloat {
+    let c = color.usingColorSpace(.sRGB)!
+    func linear(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+    return 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722 * linear(c.blueComponent)
+}
+let inks: [(String, NSColor)] = [("溫度", .metricTemperature), ("濕度", .metricHumidity), ("電量", .metricBattery), ("低電量", .metricWarning),
+                                 ("注意", .statusAttention), ("主要文字", .textPrimary), ("次要文字", .textSecondary)]
+for look in [NSAppearance.Name.aqua, .darkAqua] {
+    NSAppearance(named: look)!.performAsCurrentDrawingAppearance {
+        for (name, ink) in inks {
+            for paper in [NSColor.pageFill, .metricSurface] {
+                let (x, y) = (luminance(ink), luminance(paper))
+                let ratio = (max(x, y) + 0.05) / (min(x, y) + 0.05)
+                check(ratio >= 4.5, "\(name)對比 \(ratio) (\(look.rawValue))")
+            }
+        }
+    }
+}
+
+// 狀態列五種樣式都不用表情符號，而且都有 VoiceOver 名稱
+let trayButton = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 120, height: 24))
+for raw in 0...4 {
+    StatusItemRenderer.apply(style: DisplayStyle(rawValue: raw)!, temp: 24.6, hum: 58, to: trayButton)
+    check(!trayButton.title.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.value == 0xFE0F }, "樣式 \(raw) 不用表情符號")
+    check(trayButton.accessibilityLabel() == "溫度 24.6 度，濕度 58%", "樣式 \(raw) 有 VoiceOver 名稱")
+}
+StatusItemRenderer.apply(style: .statsBadge, temp: nil, hum: nil, to: trayButton)
+check(trayButton.accessibilityLabel() == "連不到溫濕度計", "連不到時 VoiceOver 要說明")
+StatusItemRenderer.apply(style: .statsBadge, temp: nil, hum: nil, offline: "電腦藍牙已關閉", to: trayButton)
+check(trayButton.accessibilityLabel() == "電腦藍牙已關閉", "VoiceOver 唸真正的原因")
+StatusItemRenderer.showText("尚未加入裝置", on: trayButton)
+check(trayButton.accessibilityLabel() == "尚未加入裝置" && trayButton.image == nil, "換回文字時不留舊名稱與舊圖")
+
+// 過場：只在面板開著、看得見的內容真的變了才動；快速連續切換後畫面是最後選的那台
+func reading(_ t: Double, _ h: Double) -> DeviceState {
+    DeviceState(reading: SensorReading(temperature: t, humidity: h, batteryPercent: 80, voltage: 2.98, rssi: -60, deviceName: "",
+                                       lastUpdated: Date(), mode: "", isBroadcast: false), reachable: true, status: "已連線", cached: false)
+}
+let tempCard = dashboard.tempValueLabel.superview!, humCard = dashboard.humValueLabel.superview!
+func moves(_ view: NSView) -> Bool { view.layer?.animation(forKey: kCATransition) != nil }
+func settle() { for v in [tempCard, humCard, dashboard.chartView!, dashboard.mainContainer!] { v.wantsLayer = true; v.layer?.removeAllAnimations() } }
+coordinator.states = [a.id: reading(20, 50), b.id: reading(30, 60)]
+dashboard.selectDevice(a.id)
+dashboard.deviceStateChanged(a.id)
+settle()
+coordinator.states[a.id] = reading(21, 50)
+dashboard.deviceStateChanged(a.id)
+check(!moves(tempCard), "面板沒開著時不動")
+let whenVisible = Motion.isAllowed
+Motion.isAllowed = { _ in true }
+coordinator.states[a.id] = reading(22, 50)
+dashboard.deviceStateChanged(a.id)
+check(moves(tempCard) && !moves(humCard), "只有變了的卡片會動")
+settle()
+dashboard.deviceStateChanged(a.id)
+check(!moves(tempCard) && !moves(dashboard.chartView), "內容沒變就不動")
+HistoryManager.forDevice(a.id).addPoint(temp: 22, hum: 50, volt: 2.98, battery: 80, at: Date().addingTimeInterval(1))
+dashboard.deviceStateChanged(a.id)
+check(moves(dashboard.chartView) && !moves(tempCard), "圖表多一筆時只有圖表會動")
+coordinator.states[a.id] = DeviceState(reading: reading(22, 50).reading!, reachable: false, status: "連不到裝置", cached: false)
+dashboard.deviceStateChanged(a.id)
+check(moves(dashboard.statusDotLabel), "連不到裝置時狀態會動")
+for i in [1, 0, 1] {
+    dashboard.devicePopUp.selectItem(at: i)
+    _ = dashboard.devicePopUp.sendAction(dashboard.devicePopUp.action, to: dashboard)
+}
+check(moves(dashboard.mainContainer) && dashboard.tempValueLabel.stringValue.hasPrefix("30.0"), "連按切換後是最後選的那台")
+dashboard.rangePopUp.selectItem(at: 0)
+_ = dashboard.rangePopUp.sendAction(dashboard.rangePopUp.action, to: dashboard)
+check(moves(dashboard.chartView) && dashboard.chartView.timeRange == 6 * 3600, "換時間範圍時圖表會動且立刻生效")
+Motion.isAllowed = whenVisible
+
+// VoiceOver：設定頁每個控制項都有名稱，同名按鈕要分得出是哪一列；圖表會唸出範圍
+for control in descendants(dashboard.settingsContentView) where control is NSSwitch || control is NSPopUpButton || (control as? NSTextField)?.isEditable == true {
+    check(control.accessibilityLabel()?.isEmpty == false, "設定頁控制項沒有名稱：\(control.className)")
+}
+let removeHelp = rowButtons().filter { ($0 as? NSButton)?.title == "移除…" }.map { $0.accessibilityHelp() ?? "" }
+check(removeHelp.count == 2 && removeHelp[0].hasPrefix(a.name) && removeHelp[1].hasPrefix(b.name), "「移除…」分得出是哪一台")
+for control in [dashboard.devicePopUp, dashboard.rangePopUp, dashboard.topSegmentedControl, dashboard.chartSegmentedControl] as [NSView] {
+    check(control.accessibilityLabel()?.isEmpty == false, "儀表板控制項沒有名稱")
+}
+chart.updatePoints(points)
+check(chart.accessibilityValue() as? String == "溫度 24.0 到 25.9 度，濕度 50 到 50%，共 20 筆", "圖表唸出範圍")
+
+// 搜尋視窗：Esc 可關閉；沒勾選就不能按「加入所選」 (換成不會顯示的視窗)
+final class HiddenPanel: NSPanel {
+    override func makeKeyAndOrderFront(_ sender: Any?) {}
+    override func orderFront(_ sender: Any?) {}
+    override var isVisible: Bool { true }
+}
+let search = DeviceSearchWindowController(duration: 20) { [] }
+let panel = HiddenPanel(contentRect: search.window!.frame, styleMask: [.titled], backing: .buffered, defer: true)
+let searchView = search.window!.contentView!
+search.window!.contentView = NSView()
+panel.contentView = searchView
+search.window = panel
+func searchButton(_ title: String) -> NSButton? { descendants(searchView).compactMap { $0 as? NSButton }.first { $0.title.hasPrefix(title) } }
+search.showSearching()
+check(searchButton("取消")?.keyEquivalent == "\u{1b}", "搜尋中按 Esc 可取消")
+search.finish([DiscoveredDevice(id: "C1", name: "LYWSD03MMC", kind: .stock, rssi: -48, measurement: nil),
+               DiscoveredDevice(id: "C2", name: "ATC_000001", kind: .broadcast, rssi: -70, measurement: nil)])
+check(searchButton("加入所選")?.isEnabled == false, "沒勾選不能按加入")
+searchButton("LYWSD03MMC")?.performClick(nil)
+check(searchButton("加入所選")?.isEnabled == true, "勾選後可以按加入")
+
+// 輸入無效時要說明，下一次有效輸入後說明換回平常的
+func enter(_ text: String, in field: NSTextField) { field.stringValue = text; _ = field.sendAction(field.action, to: field.target) }
+var intervals: [Double] = []
+dashboard.onIntervalChanged = { intervals.append($0) }
+enter("0", in: dashboard.customIntervalField)
+check(intervals.isEmpty && dashboard.intervalCaption!.stringValue.contains("0.5 到 1440"), "間隔無效時說明範圍")
+enter("3", in: dashboard.customIntervalField)
+check(intervals == [180] && dashboard.intervalCaption!.textColor == .textSecondary, "有效輸入後收起說明")
+let highBefore = NotificationManager.shared.humidityHigh
+enter("5", in: dashboard.humidityHighField)
+check(NotificationManager.shared.humidityHigh == highBefore && dashboard.humidityHighCaption!.stringValue.contains("沒有變更"), "上限低於下限時說明")
+
+check(dashboard.selectedDeviceID == b.id && !dashboard.exportButton.isEnabled && dashboard.refreshButton.toolTip != nil,
+      "沒有紀錄時不能匯出；不能手動更新時說明原因")
+
+// 面板關著時新讀數不更新畫面，打開時要是最新的 (包含設定頁每台裝置的說明)
+dashboard.isShown = { false }
+coordinator.states[a.id] = reading(11, 41)
+coordinator.states[b.id] = reading(12, 42)
+let hiddenText = dashboard.tempValueLabel.stringValue
+dashboard.deviceStateChanged(a.id)
+dashboard.deviceStateChanged(b.id)
+check(dashboard.tempValueLabel.stringValue == hiddenText, "面板關著時不更新畫面")
+dashboard.prepareToShow()
+check(dashboard.selectedDeviceID == coordinator.primaryID && dashboard.tempValueLabel.stringValue.hasPrefix("11.0"), "打開時是主裝置的最新讀數")
+check(dashboard.deviceRowCaptions[a.id]!.stringValue.contains("41%") && dashboard.deviceRowCaptions[b.id]!.stringValue.contains("42%"), "打開時裝置列也是最新的")
+coordinator.globalStatus = "藍牙已關閉"
+dashboard.adapterStatusChanged()
+check(!dashboard.statusDotLabel.stringValue.contains("藍牙已關閉"), "面板關著時藍牙狀態變了也不重畫")
+dashboard.prepareToShow()
+check(dashboard.statusDotLabel.stringValue.contains("藍牙已關閉"), "打開時是目前的藍牙狀態")
+dashboard.isShown = { true }
+coordinator.globalStatus = nil
+dashboard.adapterStatusChanged()
+check(!dashboard.statusDotLabel.stringValue.contains("藍牙已關閉"), "面板開著時藍牙恢復立刻更新")
+
+print("介面狀態測試失敗 \(failures) 項")
+exit(failures == 0 ? 0 : 1)

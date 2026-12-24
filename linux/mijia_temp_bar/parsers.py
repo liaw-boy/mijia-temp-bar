@@ -40,7 +40,17 @@ def battery_from_voltage(volt: float) -> int:
 
 
 def _is_plausible(temp: float, hum: float) -> bool:
-    return -30.0 <= temp <= 70.0 and 0.0 <= hum <= 100.0
+    return -40.0 <= temp <= 85.0 and 0.0 <= hum <= 100.0
+
+
+def _voltage_or_estimate(volt: Optional[float], percent: int) -> float:
+    """廣播可偽造或損毀：不合理 (或沒有) 的電壓改用電量估計，溫濕度照常採用。
+
+    估計值不低於 2.61V：不會自己觸發低電壓提醒，也不會在電量偏低時被當成換了新電池。
+    """
+    if volt is not None and 1.8 <= volt <= 3.7:
+        return volt
+    return max(2.61, round(2.1 + percent * 0.009, 3))
 
 
 def parse_stock_gatt(data: bytes) -> Optional[Measurement]:
@@ -50,42 +60,42 @@ def parse_stock_gatt(data: bytes) -> Optional[Measurement]:
     temp = int.from_bytes(data[0:2], "little", signed=True) / 100.0
     hum = float(data[2])
     volt = int.from_bytes(data[3:5], "little") / 1000.0
+    if not _is_plausible(temp, hum):
+        return None
     return Measurement(temp, hum, battery_from_voltage(volt), volt, MODE_STOCK)
 
 
 def _parse_atc1441(data: bytes) -> Optional[Measurement]:
     """ATC1441 格式 (13 bytes, big-endian)：MAC[6] 溫度 int16 (0.1°C) 濕度 uint8 電量 uint8 電壓 uint16 (mV) 計數。"""
-    if len(data) < 10:
-        return None
     temp = int.from_bytes(data[6:8], "big", signed=True) / 10.0
     hum = float(data[8])
     bat = min(100, data[9])
-    volt = int.from_bytes(data[10:12], "big") / 1000.0 if len(data) >= 12 else 3.0
+    volt = int.from_bytes(data[10:12], "big") / 1000.0
     if not _is_plausible(temp, hum):
         return None
-    return Measurement(temp, hum, bat, volt, MODE_ATC)
+    return Measurement(temp, hum, bat, _voltage_or_estimate(volt, bat), MODE_ATC)
 
 
 def _parse_pvvx(data: bytes) -> Optional[Measurement]:
     """pvvx 自訂格式 (15 bytes, little-endian)：MAC[6] 溫度 int16 (0.01°C) 濕度 uint16 (0.01%) 電壓 uint16 (mV) 電量 uint8 ..."""
-    if len(data) < 13:
-        return None
     temp = int.from_bytes(data[6:8], "little", signed=True) / 100.0
     hum = int.from_bytes(data[8:10], "little") / 100.0
     volt = int.from_bytes(data[10:12], "little") / 1000.0
     bat = min(100, data[12])
     if not _is_plausible(temp, hum):
         return None
-    return Measurement(temp, hum, bat, volt, MODE_PVVX)
+    return Measurement(temp, hum, bat, _voltage_or_estimate(volt, bat), MODE_PVVX)
 
 
 def parse_environmental_service_data(data: bytes) -> Optional[Measurement]:
-    """Service Data UUID 0x181A：依長度優先嘗試對應格式 (pvvx 為 15 bytes、ATC1441 為 13 bytes)。"""
-    parsers = (_parse_pvvx, _parse_atc1441) if len(data) >= 15 else (_parse_atc1441, _parse_pvvx)
-    for parse in parsers:
-        result = parse(data)
-        if result is not None:
-            return result
+    """Service Data UUID 0x181A：依長度判斷格式 (pvvx 為 15 bytes、ATC1441 為 13 bytes)。
+
+    其他長度 (截斷、加密廣播) 與損毀的封包一律丟棄，不換格式硬解，否則會得到看似合理的錯誤數值。
+    """
+    if len(data) == 15:
+        return _parse_pvvx(data)
+    if len(data) == 13:
+        return _parse_atc1441(data)
     return None
 
 
@@ -141,10 +151,11 @@ def parse_bthome(data: bytes) -> Optional[Measurement]:
     # 廣播沒有驗證，任何人都能偽造：範圍與 macOS 版一致
     if temp is None or hum is None or not (-40.0 <= temp <= 85.0 and 0.0 <= hum <= 100.0):
         return None
+    percent = min(100, bat) if bat is not None else 100
     return Measurement(
         round(temp, 2),
         round(hum, 2),
-        min(100, bat) if bat is not None else 100,
-        round(volt, 3) if volt is not None and 1.8 <= volt <= 3.7 else 3.0,
+        percent,
+        round(_voltage_or_estimate(volt, percent), 3),
         MODE_BTHOME,
     )

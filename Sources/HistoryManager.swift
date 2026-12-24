@@ -31,6 +31,14 @@ final class HistoryManager {
     /// 筆數保險上限：更新間隔最短 10 秒時，最近 30 天的完整資料約 26 萬筆，加上壓縮後的舊資料
     private let maxPoints = 300_000
 
+    /// 編碼與寫檔都在這裡排隊，不佔用主執行緒；依序執行，舊內容不會蓋掉新的
+    private static let io = DispatchQueue(label: "com.boywei.MijiaTempBar.history", qos: .utility)
+    /// 每次都要重寫整個檔案：更新間隔很短時最多每分鐘寫一次 (當機最多少這一分鐘，正常結束由 flush 補寫)
+    private static let saveInterval: TimeInterval = 60
+    private var lastSave: TimeInterval?  // 開機後的秒數，不受調整時間影響
+    private var savePending = false
+    private var lastSaveFailed = false  // 只在 io 佇列讀寫
+
     static let retentionKey = "HistoryRetentionDays"
     /// 歷史保存天數 (設定頁可選)；最近 30 天完整保留，更舊的每小時留一筆
     static var retentionDays: Int {
@@ -50,17 +58,33 @@ final class HistoryManager {
 
     func addPoint(temp: Double, hum: Double, volt: Double, battery: Int, at date: Date = Date()) {
         points.append(HistoryPoint(timestamp: date, temperature: temp, humidity: hum, voltage: volt, batteryPercent: battery))
-        compactAndSave()
+        guard !savePending else { return }
+        let wait = lastSave.map { $0 + Self.saveInterval - ProcessInfo.processInfo.systemUptime } ?? 0
+        guard wait > 0 else { return compactAndSave() }
+        savePending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [self] in
+            if savePending { compactAndSave() }
+        }
     }
 
-    /// 遷移回填或用裝置歷史補空白後整批寫回
-    func replaceAll(_ newPoints: [HistoryPoint]) {
+    /// 結束程式前：補寫還沒存的讀數，並等寫檔完成
+    static func flush() {
+        for manager in instances.values where manager.savePending { manager.compactAndSave() }
+        io.sync {}
+    }
+
+    /// 遷移回填或用裝置歷史補空白後整批寫回；回傳時已寫完，false 表示沒有寫進檔案
+    @discardableResult
+    func replaceAll(_ newPoints: [HistoryPoint]) -> Bool {
         points = newPoints
         compactAndSave()
+        return Self.io.sync { !readOnly && !lastSaveFailed }
     }
 
     /// 依保存天數清掉過期資料、超過 30 天的合併成每小時一筆，再寫檔
     private func compactAndSave(now: Date = Date()) {
+        savePending = false
+        lastSave = ProcessInfo.processInfo.systemUptime
         points = DeviceHistory.compact(points, now: now, retentionDays: Self.retentionDays)
         if points.count > maxPoints {
             points.removeFirst(points.count - maxPoints)
@@ -69,10 +93,19 @@ final class HistoryManager {
     }
 
     private func saveHistory() {
-        guard !readOnly, let data = try? JSONEncoder().encode(points) else { return }
-        try? FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(),
-                                                 withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        try? data.write(to: storageURL, options: .atomic)
+        guard !readOnly else { return }
+        Self.io.async { [self, points, storageURL] in
+            do {
+                let data = try JSONEncoder().encode(points)
+                try FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(),
+                                                        withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                try data.write(to: storageURL, options: .atomic)
+                lastSaveFailed = false
+            } catch {
+                lastSaveFailed = true
+                DispatchQueue.main.async { mijiaLog("無法寫入歷史檔 \(storageURL.lastPathComponent)：\(error.localizedDescription)") }
+            }
+        }
     }
 
     private func loadHistory() {
@@ -129,6 +162,7 @@ final class HistoryManager {
     func exportCSV(to url: URL) throws {
         var csv = "時間,溫度 (°C),濕度 (%),電壓 (V),電量百分比 (%)\n"
         let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")  // 固定西元年與 24 小時制，不隨系統曆法改變
         df.dateFormat = "yyyy-MM-dd HH:mm:ss"
 
         for p in points {
@@ -136,5 +170,45 @@ final class HistoryManager {
             csv.append(row)
         }
         try csv.write(to: url, atomically: true, encoding: .utf8)
+    }
+}
+
+/// 裝置歷史補到哪裡 (每台裝置)。寫進歷史檔才記，否則那段空白再也不會補；
+/// 寫不進去時先停一陣子不讀，否則同一段空白每次輪詢都會重讀，耗溫濕度計的電池
+struct BackfillProgress {
+    static let key = "HistoryBackfillCoveredUntil"  // [裝置 id: 上次完整讀過裝置歷史的時間]
+    static let retryInterval: TimeInterval = 3 * 3600
+
+    let store: KeyValueStore
+    private var failedAt: [String: TimeInterval] = [:]  // 開機後的秒數
+
+    init(store: KeyValueStore) { self.store = store }
+
+    func covered(_ id: String) -> Date? { (store.object(forKey: Self.key) as? [String: Date])?[id] }
+
+    func isPaused(_ id: String, uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        failedAt[id].map { uptime - $0 < Self.retryInterval } ?? false
+    }
+
+    /// 寫入補好的歷史，成功才記下補到 through；回傳是否寫成功
+    mutating func save(_ points: [HistoryPoint], to history: HistoryManager, id: String, through: Date?,
+                       uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        guard history.replaceAll(points) else {
+            failedAt[id] = uptime
+            return false
+        }
+        failedAt[id] = nil
+        if let through = through {
+            var all = store.object(forKey: Self.key) as? [String: Date] ?? [:]
+            all[id] = through
+            store.set(all, forKey: Self.key)
+        }
+        return true
+    }
+
+    /// 保存天數變長：從頭再補
+    mutating func reset() {
+        failedAt = [:]
+        store.set(nil, forKey: Self.key)
     }
 }

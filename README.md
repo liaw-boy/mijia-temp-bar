@@ -269,3 +269,5 @@ mijia-temp-bar/
 ## 授權條款 (License)
 
 本專案採用 [MIT License](LICENSE) 授權開放原始碼。歡迎社群提交 Issue 與 Pull Request！
+
+貼出除錯日誌前請先檢查內容：舊版寫下的日誌可能含有離家的距離 (macOS) 或完整的藍牙位址 (Linux 的 `.log`、`.log.1`、`.log.2`)。

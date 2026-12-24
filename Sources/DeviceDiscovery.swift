@@ -11,15 +11,23 @@ struct DiscoveredDevice: Equatable {
 
 /// 搜尋候選的分類與合併 (純函式，與 Linux 版 discovery.py 相同規則)
 enum DeviceDiscovery {
+    /// 附近的廣播可大量偽造：一次搜尋最多列這麼多台
+    static let maxCandidates = 100
+
+    /// 藍牙規格以 127 表示沒有訊號值；當成數字會變成「最強訊號」
+    static func validRSSI(_ rssi: Int?) -> Int? { rssi == 127 ? nil : rssi }
+
     /// 可解析的廣播優先判定為開源廣播型；否則依名稱判定原廠韌體；都不是回傳 nil
     static func candidate(id: String, name: String, rssi: Int?, serviceData: [String: Data]) -> DiscoveredDevice? {
+        let rssi = validRSSI(rssi)
+        let shown = String(name.prefix(DeviceList.maxNameLength))
         if let m = AdvertisementParser.broadcastMeasurement(serviceData) {
-            let generic = serviceData[AdvertisementParser.environmentalSensingKey] != nil ? "ATC 溫濕度計" : "BTHome 溫濕度計"
-            return DiscoveredDevice(id: DeviceList.normalizeID(id), name: name.isEmpty ? generic : name,
+            let generic = m.mode == AdvertisementParser.modeBTHome ? "BTHome 溫濕度計" : "ATC 溫濕度計"
+            return DiscoveredDevice(id: DeviceList.normalizeID(id), name: name.isEmpty ? generic : shown,
                                     kind: .broadcast, rssi: rssi, measurement: m)
         }
         if AdvertisementParser.isStockName(name) {
-            return DiscoveredDevice(id: DeviceList.normalizeID(id), name: name, kind: .stock, rssi: rssi, measurement: nil)
+            return DiscoveredDevice(id: DeviceList.normalizeID(id), name: shown, kind: .stock, rssi: rssi, measurement: nil)
         }
         return nil
     }
@@ -43,6 +51,11 @@ enum DeviceDiscovery {
             default: return (a.name, a.id) < (b.name, b.id)
             }
         }
+    }
+
+    /// 掃描中的說明；waiting 是藍牙還不能用的原因 (關閉、未授權)，這時不會開始計時
+    static func progressText(newCount: Int, waiting: String?) -> String {
+        waiting.map { "等待藍牙：\($0)" } ?? "已找到 \(newCount) 台尚未加入的溫濕度計"
     }
 
     static func label(_ c: DiscoveredDevice) -> String {

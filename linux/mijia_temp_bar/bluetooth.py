@@ -27,7 +27,7 @@ from bleak.exc import (
 
 from . import device_history
 from .devices import KIND_BROADCAST, KIND_STOCK, Device, normalize_id
-from .discovery import Candidate, DiscoverySession, broadcast_measurement, make_candidate
+from .discovery import Candidate, DiscoverySession, broadcast_measurement, make_candidate, valid_rssi
 from .logger import mijia_log
 from .parsers import Measurement, SensorReading, parse_stock_gatt
 from .scheduler import ADAPTER_RETRY, AdapterUnavailable, PollEngine, is_stale
@@ -100,7 +100,7 @@ def make_reading(m: Measurement, name: str, rssi: Optional[int], is_broadcast: b
 @dataclass
 class _BroadcastState:
     last_seen: float
-    last_emit: float = 0.0
+    last_emit: float = -math.inf
     stale_reported: bool = False
 
 
@@ -208,7 +208,7 @@ class BluetoothManager:
     def _apply_devices(self, devices: Sequence[Device], order: Sequence[str]) -> None:
         self._devices = {d.id: d for d in devices}
         self._engine.set_devices([i for i in order if i in self._devices and self._devices[i].kind == KIND_STOCK])
-        now = time.time()
+        now = time.monotonic()  # 廣播計時不受系統時間調整影響
         # 新加入的廣播裝置給 5 分鐘緩衝，才會被判定為未收到廣播
         self._broadcast = {
             d.id: self._broadcast.get(d.id) or _BroadcastState(last_seen=now)
@@ -247,7 +247,7 @@ class BluetoothManager:
             data = bytes(await client.read_gatt_char(CHAR_UUID))
             measurement = parse_stock_gatt(data)
             if measurement is None:
-                raise BleakError(f"數據長度不足: {data.hex()}")
+                raise BleakError(f"數據長度不足或數值不合理: {data.hex()}")
 
             mijia_log(
                 f"收到原廠數據: 溫度={measurement.temperature}°C, 濕度={measurement.humidity}%, "
@@ -266,7 +266,7 @@ class BluetoothManager:
     async def _maybe_read_history(self, client: BleakClient, address: str, reading: SensorReading) -> None:
         now = time.time()
         last_try = self._last_history_attempt.get(address)
-        if last_try is not None and now - last_try < device_history.RETRY_INTERVAL:
+        if last_try is not None and 0 <= now - last_try < device_history.RETRY_INTERVAL:
             return
         interval = self.refresh_interval
         try:
@@ -466,15 +466,16 @@ class BluetoothManager:
         self._scanner = scanner
         self._set_adapter_ok()
         if self._scan_paused_at is not None:
-            paused = time.time() - self._scan_paused_at
+            now = time.monotonic()
+            paused = now - self._scan_paused_at
             for state in self._broadcast.values():
-                state.last_seen += paused
+                state.last_seen = min(now, state.last_seen + paused)
             self._scan_paused_at = None
         mijia_log("開始掃描周圍藍牙設備...")
 
     async def _stop_scanner(self) -> None:
         scanner, self._scanner = self._scanner, None
-        self._scan_paused_at = time.time()
+        self._scan_paused_at = time.monotonic()
         try:
             await scanner.stop()
         except Exception as e:
@@ -504,7 +505,7 @@ class BluetoothManager:
         measurement = broadcast_measurement(adv.service_data)
         if measurement is None:
             return
-        now = time.time()
+        now = time.monotonic()
         state.last_seen = now
         if not state.stale_reported and now - state.last_emit < BROADCAST_MIN_INTERVAL:
             return
@@ -512,10 +513,10 @@ class BluetoothManager:
         state.stale_reported = False
         self._set_adapter_ok()
         name = self._devices[address].name if address in self._devices else address
-        self._emit("did_update_reading", address, make_reading(measurement, name, adv.rssi, is_broadcast=True))
+        self._emit("did_update_reading", address, make_reading(measurement, name, valid_rssi(adv.rssi), is_broadcast=True))
 
     def _check_broadcast_staleness(self) -> None:
-        now = time.time()
+        now = time.monotonic()
         for device_id, state in self._broadcast.items():
             if not state.stale_reported and is_stale(state.last_seen, now):
                 state.stale_reported = True
@@ -537,7 +538,7 @@ class BluetoothManager:
             self._dispatch(on_finished, [])
             return
         self._discovery_task = asyncio.current_task()
-        session = DiscoverySession()
+        session = DiscoverySession(self._devices)
         self._discovery = session
         try:
             # 先暫停輪詢並等目前的連線結束，掃描才不會和 BleakClient 衝突

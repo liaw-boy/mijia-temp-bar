@@ -70,7 +70,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         let body = String(format: "%@ 目前電量僅剩 %d%% (%.3f V)，已進入斷崖放電期。建議您盡速備妥並更換 CR2032 鈕扣電池，以確保溫濕度監控不中斷。",
                           deviceName, reading.batteryPercent, reading.voltage)
         mijiaLog("[Notification] 觸發低電量通知 [\(deviceID)]: \(reading.batteryPercent)%, \(reading.voltage)V")
-        send(identifier: "MijiaTempBar.LowBattery.\(deviceID)", title: "\(deviceName) - 低電量提醒 🔋⚠️",
+        send(identifier: "MijiaTempBar.LowBattery.\(deviceID)", title: "\(deviceName) - 低電量提醒",
              subtitle: "CR2032 鈕扣電池電量即將耗盡", body: body)
     }
 

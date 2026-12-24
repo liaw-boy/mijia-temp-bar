@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from mijia_temp_bar import device_history as dh
 from mijia_temp_bar.history import HistoryPoint
@@ -66,6 +67,16 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(dh.retention_days(None), 30)
         self.assertIsNone(dh.start_index(0, 0, self.NOW, self.NOW))
 
+    def test_clock_that_ran_ahead(self):
+        # 電腦時間曾經走快、之後調回來：不能每次輪詢都重讀歷史，也不能讓空白永遠不補、廣播停止記錄
+        future = self.NOW + 86400
+        steady = [self.NOW - 86400 + i * 300 for i in range(288)]
+        self.assertIsNone(dh.gap_start(steady + [future], self.NOW, self.NOW - 86400 - 60))
+        self.assertIsNotNone(dh.gap_start(steady[:-24], self.NOW, future))
+        points = [HistoryPoint(t, 20.0, 50.0, 3.0, 90) for t in (self.NOW - 600, future)]
+        self.assertTrue(dh.should_sample(points, self.NOW, 300))
+        self.assertFalse(dh.should_sample(points, self.NOW, 900))
+
 
 class CompactTests(unittest.TestCase):
     def test_compact(self):
@@ -80,6 +91,14 @@ class CompactTests(unittest.TestCase):
         self.assertEqual(out[0], HistoryPoint(now - 40 * 86400 + 1800, 21.0, 50.0, 3.0, 90))
         self.assertEqual(out[1:], [pt(86400, 25), pt(86400 - 300, 26)])  # 最近 30 天完整保留
         self.assertEqual(dh.compact(out, now, 90), out)  # 重複壓縮結果不變
+
+    def test_rolling_compaction_keeps_the_hourly_mean(self):
+        # 每次新增讀數都會壓縮一次：同一小時陸續超過 30 天，結果仍要是整小時的平均，不能偏向後面的讀數
+        base = 3600 * 3000.0
+        points = [HistoryPoint(base + i * 300, float(i), 50.0, 3.0, 90) for i in range(12)]
+        for step in range(14):
+            points = dh.compact(points, base + 30 * 86400 + step * 300, 90)
+        self.assertEqual([p.temperature for p in points], [5.5])
 
 
 class FillTests(unittest.TestCase):
@@ -100,6 +119,42 @@ class FillTests(unittest.TestCase):
     def test_no_records(self):
         existing = [HistoryPoint(self.NOW, 20.0, 50.0, 3.0, 90)]
         self.assertEqual(dh.fill(existing, [], 0, self.NOW, 3.0, 90), existing)
+
+
+class BackfillProgressTests(unittest.TestCase):
+    A, B = "A4:C1:38:00:00:01", "A4:C1:38:00:00:02"
+
+    class Store(dict):
+        def set(self, key, value):
+            self[key] = value
+
+    def setUp(self):
+        self.now = 100.0
+        self.saved = True
+        self.history = mock.Mock(replace_all=lambda _points: self.saved)
+        self.progress = dh.BackfillProgress(self.Store(), clock=lambda: self.now)
+
+    def test_recorded_only_after_saving(self):
+        self.saved = False
+        self.assertFalse(self.progress.save([], self.history, self.A, 1000.0))
+        self.assertIsNone(self.progress.covered(self.A))
+        self.assertTrue(self.progress.paused(self.A))   # 不馬上重讀同一段
+        self.assertFalse(self.progress.paused(self.B))
+        self.now += dh.RETRY_INTERVAL
+        self.assertFalse(self.progress.paused(self.A))
+        self.saved = True
+        self.assertTrue(self.progress.save([], self.history, self.A, 1000.0))
+        self.assertEqual(self.progress.covered(self.A), 1000.0)
+
+    def test_partial_read_and_reset(self):
+        self.progress.save([], self.history, self.A, None)
+        self.assertIsNone(self.progress.covered(self.A))
+        self.progress.save([], self.history, self.A, 1000.0)
+        self.saved = False
+        self.progress.save([], self.history, self.B, 1000.0)
+        self.progress.reset()
+        self.assertIsNone(self.progress.covered(self.A))
+        self.assertFalse(self.progress.paused(self.B))
 
 
 if __name__ == "__main__":

@@ -3,27 +3,9 @@ import CoreWLAN
 
 // 儀表板的「設定」分頁 (從 DashboardWindowController.swift 拆出，避免單檔過大)
 
-/// 文字垂直置中並保留左右內距的標籤 cell
-private final class PaddedLabelCell: NSTextFieldCell {
-    private let horizontalInset: CGFloat = 12
-
-    override func titleRect(forBounds rect: NSRect) -> NSRect {
-        var r = super.titleRect(forBounds: rect)
-        let h = cellSize(forBounds: rect).height
-        r.origin.x = rect.origin.x + horizontalInset
-        r.origin.y = rect.origin.y + (rect.height - h) / 2
-        r.size.width = rect.width - horizontalInset * 2
-        r.size.height = h
-        return r
-    }
-
-    override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
-        super.drawInterior(withFrame: titleRect(forBounds: cellFrame), in: controlView)
-    }
-}
-
 /// 設定區塊容器：標題 + 圓角卡片，列由上往下排
-final class SettingsSection: FlippedView {
+final class SettingsSection: CardView {
+    override var isFlipped: Bool { true }
     var nextY: CGFloat = 4
     var lastCaption: NSTextField?
     var lastTitle: NSTextField?
@@ -84,8 +66,9 @@ extension DashboardWindowController {
         customIntervalField.alignment = .center
         customIntervalField.target = self
         customIntervalField.action = #selector(handleCustomIntervalEntered)
-        addRow(to: card, title: "更新間隔", caption: "間隔越長越省電；自訂請輸入分鐘後按 Enter。",
+        addRow(to: card, title: "更新間隔", caption: Self.intervalHint,
                controls: [intervalPopUp, customIntervalField])
+        intervalCaption = card.lastCaption
         let retention = popUp(96)
         for days in DeviceHistory.retentionOptions {
             let item = NSMenuItem(title: days == 365 ? "1 年" : "\(days) 天", action: nil, keyEquivalent: "")
@@ -111,7 +94,7 @@ extension DashboardWindowController {
         }
         addRow(to: card, title: "圖示樣式", caption: nil, controls: [stylePopUp])
         hideWhenDisconnectedCheckbox = checkbox(#selector(handleToggleHideWhenDisconnected))
-        addRow(to: card, title: "僅連線時顯示", caption: "所有裝置都連不到時隱藏狀態列圖示。", controls: [hideWhenDisconnectedCheckbox])
+        addRow(to: card, title: "僅連線時顯示", caption: "所有裝置都連不到時隱藏圖示；再開一次 App 會顯示 10 秒。", controls: [hideWhenDisconnectedCheckbox])
         launchAtLoginCheckbox = checkbox(#selector(handleToggleLaunchAtLogin))
         addRow(to: card, title: "登入時自動啟動", caption: "登入後自動在狀態列顯示。", controls: [launchAtLoginCheckbox])
         launchAtLoginCaption = card.lastCaption
@@ -133,15 +116,17 @@ extension DashboardWindowController {
             return f
         }
         humidityHighField = percentField()
-        addRow(to: card, title: "濕度上限 (%)", caption: "高於此值時通知。輸入後按 Enter。", controls: [humidityHighField])
+        addRow(to: card, title: "濕度上限 (%)", caption: Self.humidityHighHint, controls: [humidityHighField])
+        humidityHighCaption = card.lastCaption
         humidityLowField = percentField()
-        addRow(to: card, title: "濕度下限 (%)", caption: "低於此值時通知。輸入後按 Enter。", controls: [humidityLowField])
+        addRow(to: card, title: "濕度下限 (%)", caption: Self.humidityLowHint, controls: [humidityLowField])
+        humidityLowCaption = card.lastCaption
         endSection(card, at: &cursor)
 
         // 3. 居家感應
         card = beginSection("居家感應", at: &cursor)
         wifiCheckbox = checkbox(#selector(handleToggleWiFiOnly))
-        addRow(to: card, title: "僅在指定 Wi-Fi 時連線", caption: "離開該網路時完全停止藍牙輪詢。", controls: [wifiCheckbox])
+        addRow(to: card, title: "僅在指定 Wi-Fi 時連線", caption: "離開這個 Wi-Fi 時暫停讀取溫濕度。", controls: [wifiCheckbox])
 
         wifiSSIDTextField = NSTextField(frame: NSRect(x: 0, y: 0, width: 200, height: 22))
         wifiSSIDTextField.placeholderString = "Wi-Fi 名稱 (SSID)"
@@ -152,13 +137,12 @@ extension DashboardWindowController {
                controls: [button("使用目前 Wi-Fi", 108, #selector(handleUseCurrentWiFi))])
         wifiHintLabel = card.lastCaption
 
-        wifiBindGatewayCheckbox = checkbox(nil)
-        wifiBindGatewayCheckbox.state = .on
-        addRow(to: card, title: "同時比對路由器 MAC", caption: "閘道特徵檢測中...", controls: [wifiBindGatewayCheckbox])
+        wifiBindGatewayCheckbox = checkbox(#selector(handleToggleMatchGateway))
+        addRow(to: card, title: "同時比對路由器 MAC", caption: "讀取路由器資訊中...", controls: [wifiBindGatewayCheckbox])
         wifiGatewayInfoLabel = card.lastCaption
 
         geofenceCheckbox = checkbox(#selector(handleToggleGeofence))
-        addRow(to: card, title: "GPS 地理圍欄", caption: "以粗略定位判斷是否在家，離家時停機。", controls: [geofenceCheckbox])
+        addRow(to: card, title: "GPS 地理圍欄", caption: "用大概位置判斷是否在家，離家時暫停讀取。", controls: [geofenceCheckbox])
 
         geofenceRadiusPopUp = popUp(100)
         for r in [100.0, 200.0, 500.0, 1000.0] {
@@ -170,16 +154,10 @@ extension DashboardWindowController {
         addRow(to: card, title: "感應半徑", caption: nil,
                controls: [geofenceRadiusPopUp, button("設為目前位置", 100, #selector(handleRecordHomeLocation)), button("清除", 56, #selector(handleClearHomeLocation))])
 
-        presenceStatusBadge = NSTextField(frame: NSRect(x: 16, y: card.nextY + 6, width: settingsWidth - 32, height: 32))
-        presenceStatusBadge.cell = PaddedLabelCell(textCell: "狀態：持續運作 (未啟用居家感應)")
-        presenceStatusBadge.isEditable = false
-        presenceStatusBadge.isSelectable = false
-        presenceStatusBadge.isBordered = false
-        presenceStatusBadge.drawsBackground = false
+        presenceStatusBadge = NSTextField(labelWithString: "")
+        presenceStatusBadge.frame = NSRect(x: 16, y: card.nextY + 12, width: settingsWidth - 32, height: 18)
+        presenceStatusBadge.lineBreakMode = .byTruncatingTail
         presenceStatusBadge.font = NSFont.systemFont(ofSize: 12, weight: .medium)
-        presenceStatusBadge.wantsLayer = true
-        presenceStatusBadge.layer?.cornerRadius = 8
-        presenceStatusBadge.layer?.borderWidth = 1.0
         card.addSubview(presenceStatusBadge)
         card.nextY += 46
         endSection(card, at: &cursor)
@@ -200,7 +178,7 @@ extension DashboardWindowController {
         let about = NSTextField(labelWithString: "MijiaTempBar v\(version)  ·  米家藍牙溫濕度計 2 (LYWSD03MMC)  ·  github.com/liaw-boy/mijia-temp-bar")
         about.frame = NSRect(x: 16, y: cursor + 2, width: settingsWidth - 32, height: 16)
         about.font = NSFont.systemFont(ofSize: 11)
-        about.textColor = NSColor(white: 0.5, alpha: 1.0)
+        about.textColor = .textSecondary
         settingsContentView.addSubview(about)
         cursor += 28
 
@@ -211,16 +189,11 @@ extension DashboardWindowController {
         let header = NSTextField(labelWithString: title)
         header.frame = NSRect(x: 16, y: cursor, width: 300, height: 16)
         header.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
-        header.textColor = NSColor(white: 0.62, alpha: 1.0)
+        header.textColor = .textSecondary
         settingsContentView.addSubview(header)
         cursor += 22
 
         let card = SettingsSection(frame: NSRect(x: 0, y: cursor, width: settingsWidth, height: 40))
-        card.wantsLayer = true
-        card.layer?.cornerRadius = 10
-        card.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.05).cgColor
-        card.layer?.borderWidth = 1.0
-        card.layer?.borderColor = NSColor(white: 1.0, alpha: 0.08).cgColor
         settingsContentView.addSubview(card)
         return card
     }
@@ -237,9 +210,8 @@ extension DashboardWindowController {
         let inset: CGFloat = 16
         let y = card.nextY
         if card.nextY > 4 {
-            let sep = NSView(frame: NSRect(x: inset, y: y, width: settingsWidth - inset * 2, height: 1))
-            sep.wantsLayer = true
-            sep.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.08).cgColor
+            let sep = NSBox(frame: NSRect(x: inset, y: y, width: settingsWidth - inset * 2, height: 1))
+            sep.boxType = .separator
             card.addSubview(sep)
         }
 
@@ -249,14 +221,14 @@ extension DashboardWindowController {
         let titleLabel = NSTextField(labelWithString: title)
         card.lastTitle = titleLabel
         titleLabel.font = NSFont.systemFont(ofSize: 13, weight: .medium)
-        titleLabel.textColor = NSColor(white: 0.95, alpha: 1.0)
+        titleLabel.textColor = .textPrimary
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.frame = NSRect(x: inset, y: y + (caption == nil ? (rowH - 18) / 2 : 9), width: textWidth, height: 18)
         card.addSubview(titleLabel)
 
         let captionLabel = NSTextField(labelWithString: caption ?? "")
         captionLabel.font = NSFont.systemFont(ofSize: 11)
-        captionLabel.textColor = NSColor(white: 0.58, alpha: 1.0)
+        captionLabel.textColor = .textSecondary
         captionLabel.lineBreakMode = .byTruncatingTail
         captionLabel.frame = NSRect(x: inset, y: y + 28, width: textWidth, height: 16)
         captionLabel.isHidden = (caption == nil)
@@ -268,13 +240,41 @@ extension DashboardWindowController {
             let w = c.frame.width
             right -= w
             c.frame.origin = NSPoint(x: right, y: y + (rowH - c.frame.height) / 2)
-            if c is NSSwitch { c.setAccessibilityLabel(title) }
+            // 按鈕唸自己的文字，再補上是哪一列的 (每台裝置都有「移除…」)；其他控制項沒有文字，用列名當名稱
+            if c is NSButton, !(c is NSPopUpButton) { c.setAccessibilityHelp(title) } else { c.setAccessibilityLabel(title) }
             card.addSubview(c)
             right -= 8
         }
         card.nextY += rowH
     }
 
+
+    private static let intervalHint = "間隔越長越省電；自訂請輸入分鐘後按 Enter。"
+    private static let humidityHighHint = "高於此值時通知。輸入後按 Enter。"
+    private static let humidityLowHint = "低於此值時通知。輸入後按 Enter。"
+
+    /// 輸入沒有生效時，在同一列說明原因 (VoiceOver 也唸出來)
+    private func warn(_ caption: NSTextField?, _ text: String) {
+        caption?.stringValue = text
+        caption?.textColor = .statusAttention
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
+    private func updateGatewayRow() {
+        guard LocationGatekeeper.shared.matchesGateway else {
+            wifiBindGatewayCheckbox.state = .off
+            wifiGatewayInfoLabel.stringValue = "只看 Wi-Fi 名稱；沒有允許定位就讀不到名稱，會一直暫停。"
+            return
+        }
+        wifiBindGatewayCheckbox.state = .on
+        guard let gateway = LocationGatekeeper.shared.gateway else { return }  // 還在讀；讀到後會再更新
+        if let mac = gateway.gatewayMAC {
+            wifiGatewayInfoLabel.stringValue = "目前的路由器 MAC: \(mac) (IP: \(gateway.gatewayIP ?? "未知"))"
+        } else {
+            wifiGatewayInfoLabel.stringValue = "目前沒有連上區域網路"
+        }
+    }
 
     // MARK: - 設定頁面數值載入
     func reloadSettingsValues() {
@@ -288,19 +288,19 @@ extension DashboardWindowController {
             wifiSSIDTextField.placeholderString = "Wi-Fi 名稱 (SSID)"
         }
 
-        let gateway = LocationGatekeeper.shared.getCurrentGatewayInfo()
-        if let mac = gateway.mac {
-            wifiGatewayInfoLabel.stringValue = "目前偵測到的閘道 MAC: \(mac) (IP: \(gateway.ip ?? "未知"))"
-        } else {
-            wifiGatewayInfoLabel.stringValue = "目前閘道: 尚未連上區域網路"
-        }
-        wifiBindGatewayCheckbox.state = (LocationGatekeeper.shared.homeGatewayMAC != nil) ? .on : .off
+        LocationGatekeeper.shared.checkCurrentStatus(readingGateway: true)  // 讀到後由 updatePresenceStatus 更新該列
 
         // GPS 地理圍欄
         geofenceCheckbox.state = LocationGatekeeper.shared.isEnabled ? .on : .off
         let currentRadius = LocationGatekeeper.shared.geofenceRadius
         if let idx = geofenceRadiusPopUp.menu?.items.firstIndex(where: { abs(($0.representedObject as? Double ?? 0) - currentRadius) < 1.0 }) {
             geofenceRadiusPopUp.selectItem(at: idx)
+        }
+
+        // 上次輸入有誤的說明換回平常的
+        for (caption, text) in [(intervalCaption, Self.intervalHint), (humidityHighCaption, Self.humidityHighHint), (humidityLowCaption, Self.humidityLowHint)] {
+            caption?.stringValue = text
+            caption?.textColor = .textSecondary
         }
 
         // 間隔頻率
@@ -346,46 +346,25 @@ extension DashboardWindowController {
 
     func updatePresenceStatus() {
         guard presenceStatusBadge != nil else { return }
+        updateGatewayRow()
 
+        let isHome = LocationGatekeeper.shared.isInHomeArea
         if LocationGatekeeper.shared.isWiFiOnlyEnabled {
             let target = LocationGatekeeper.shared.targetWiFiSSID ?? "未指定"
-            if LocationGatekeeper.shared.isInHomeArea {
-                presenceStatusBadge.stringValue = "狀態：已連上指定 Wi-Fi [\(target)] · 藍牙輪詢正常運作中"
-                presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.10, green: 0.55, blue: 0.25, alpha: 0.35).cgColor
-                presenceStatusBadge.layer?.borderColor = NSColor(red: 0.20, green: 0.85, blue: 0.40, alpha: 0.6).cgColor
-                presenceStatusBadge.textColor = NSColor(red: 0.35, green: 0.95, blue: 0.55, alpha: 1.0)
-            } else {
-                presenceStatusBadge.stringValue = "狀態：未連線至指定 Wi-Fi [\(target)] · 已徹底休眠停機 (0 耗電)"
-                presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.60, green: 0.35, blue: 0.05, alpha: 0.35).cgColor
-                presenceStatusBadge.layer?.borderColor = NSColor(red: 0.95, green: 0.60, blue: 0.10, alpha: 0.6).cgColor
-                presenceStatusBadge.textColor = NSColor(red: 1.0, green: 0.75, blue: 0.30, alpha: 1.0)
-            }
+            presenceStatusBadge.stringValue = isHome ? "狀態：已連上「\(target)」，正常讀取"
+                : "狀態：沒有連上「\(target)」，暫停讀取"
+        } else if LocationGatekeeper.shared.isEnabled, !isHome, LocationGatekeeper.shared.isLocationUnavailable {
+            presenceStatusBadge.stringValue = "狀態：讀不到目前位置，暫停讀取。請到「系統設定 > 隱私權與安全性」開啟定位服務"
         } else if LocationGatekeeper.shared.isEnabled {
-            let isHome = LocationGatekeeper.shared.isInHomeArea
-            if let dist = LocationGatekeeper.shared.lastKnownDistance {
-                if isHome {
-                    presenceStatusBadge.stringValue = String(format: "狀態：已在居家大範圍內 (距家約 %.0fm) · 正常運作", dist)
-                    presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.10, green: 0.55, blue: 0.25, alpha: 0.35).cgColor
-                    presenceStatusBadge.layer?.borderColor = NSColor(red: 0.20, green: 0.85, blue: 0.40, alpha: 0.6).cgColor
-                    presenceStatusBadge.textColor = NSColor(red: 0.35, green: 0.95, blue: 0.55, alpha: 1.0)
-                } else {
-                    presenceStatusBadge.stringValue = String(format: "狀態：已超出居家大範圍 (距家約 %.0fm) · 藍牙停機休眠中", dist)
-                    presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.60, green: 0.35, blue: 0.05, alpha: 0.35).cgColor
-                    presenceStatusBadge.layer?.borderColor = NSColor(red: 0.95, green: 0.60, blue: 0.10, alpha: 0.6).cgColor
-                    presenceStatusBadge.textColor = NSColor(red: 1.0, green: 0.75, blue: 0.30, alpha: 1.0)
-                }
-            } else {
-                presenceStatusBadge.stringValue = isHome ? "狀態：已在居家大範圍內 · 正常運作" : "狀態：超出居家大範圍 · 藍牙停機休眠中"
-                presenceStatusBadge.layer?.backgroundColor = NSColor(red: 0.10, green: 0.55, blue: 0.25, alpha: 0.35).cgColor
-                presenceStatusBadge.layer?.borderColor = NSColor(red: 0.20, green: 0.85, blue: 0.40, alpha: 0.6).cgColor
-                presenceStatusBadge.textColor = NSColor(red: 0.35, green: 0.95, blue: 0.55, alpha: 1.0)
-            }
+            let distance = LocationGatekeeper.shared.lastKnownDistance.map { String(format: " (距家約 %.0f 公尺)", $0) } ?? ""
+            presenceStatusBadge.stringValue = isHome ? "狀態：在家\(distance)，正常讀取"
+                : "狀態：不在家\(distance)，暫停讀取"
         } else {
-            presenceStatusBadge.stringValue = "狀態：持續運作模式 (未開啟在席感應，固定週期輪詢)"
-            presenceStatusBadge.layer?.backgroundColor = NSColor(white: 0.20, alpha: 0.35).cgColor
-            presenceStatusBadge.layer?.borderColor = NSColor(white: 0.50, alpha: 0.4).cgColor
-            presenceStatusBadge.textColor = NSColor(white: 0.80, alpha: 1.0)
+            presenceStatusBadge.stringValue = "狀態：沒有開啟居家感應，隨時都會讀取"
+            presenceStatusBadge.textColor = .textSecondary
+            return
         }
+        presenceStatusBadge.textColor = isHome ? .metricBattery : .statusAttention
     }
 
     // MARK: - 設定頁面動作處理
@@ -400,19 +379,25 @@ extension DashboardWindowController {
         onSettingsChanged?()
     }
 
+    @objc private func handleToggleMatchGateway() {
+        LocationGatekeeper.shared.matchesGateway = (wifiBindGatewayCheckbox.state == .on)
+        updatePresenceStatus()  // 不整頁重新載入，正在輸入的 Wi-Fi 名稱才不會消失
+        onSettingsChanged?()
+    }
+
     /// 以目前連線的 Wi-Fi 直接綁定 (不跳額外視窗，訊息顯示在該列說明)
     @objc private func handleUseCurrentWiFi() {
-        wifiHintLabel.textColor = NSColor(white: 0.58, alpha: 1.0)
+        wifiHintLabel.textColor = .textSecondary
         wifiHintLabel.stringValue = "讀取目前 Wi-Fi 中..."
         LocationGatekeeper.shared.readCurrentSSID { [weak self] ssid, error in
             guard let self = self else { return }
             guard let ssid = ssid else {
                 self.wifiHintLabel.stringValue = error ?? "讀不到目前的 Wi-Fi"
-                self.wifiHintLabel.textColor = NSColor(red: 1.0, green: 0.65, blue: 0.20, alpha: 1.0)
+                self.wifiHintLabel.textColor = .statusAttention
                 return
             }
             self.wifiSSIDTextField.stringValue = ssid
-            LocationGatekeeper.shared.setTargetWiFi(ssid: ssid, bindCurrentGateway: self.wifiBindGatewayCheckbox.state == .on)
+            LocationGatekeeper.shared.setTargetWiFi(ssid: ssid)
             self.wifiHintLabel.stringValue = "已綁定目前的 Wi-Fi：\(ssid)"
             self.reloadSettingsValues()
             self.onSettingsChanged?()
@@ -425,7 +410,7 @@ extension DashboardWindowController {
             NSWorkspace.shared.open(url)
             return
         }
-        updateStatusLabel.textColor = NSColor(white: 0.58, alpha: 1.0)
+        updateStatusLabel.textColor = .textSecondary
         updateStatusLabel.stringValue = "檢查中..."
         updateButton.isEnabled = false
         UpdateChecker.shared.check { [weak self] status in
@@ -444,19 +429,19 @@ extension DashboardWindowController {
             availableUpdateURL = nil
             updateButton.title = "檢查更新"
             updateStatusLabel.stringValue = "已是最新版本 (\(current))。"
-            updateStatusLabel.textColor = NSColor(red: 0.25, green: 0.88, blue: 0.50, alpha: 1.0)
+            updateStatusLabel.textColor = .metricBattery
             topSegmentedControl.setLabel("設定", forSegment: 1)
         case .available(let version, let url):
             availableUpdateURL = url
             updateButton.title = "前往下載"
             updateStatusLabel.stringValue = "有新版本 \(version)，請前往 GitHub 下載。"
-            updateStatusLabel.textColor = NSColor(red: 1.0, green: 0.65, blue: 0.20, alpha: 1.0)
-            topSegmentedControl.setLabel("設定 ●", forSegment: 1)
+            updateStatusLabel.textColor = .statusAttention
+            topSegmentedControl.setLabel("設定 (有更新)", forSegment: 1)
         case .failed(let message):
             availableUpdateURL = nil
             updateButton.title = "檢查更新"
             updateStatusLabel.stringValue = message
-            updateStatusLabel.textColor = NSColor(red: 1.0, green: 0.65, blue: 0.20, alpha: 1.0)
+            updateStatusLabel.textColor = .statusAttention
         }
     }
 
@@ -472,17 +457,17 @@ extension DashboardWindowController {
             alert.messageText = "請輸入有效的 Wi-Fi 名稱"
             alert.informativeText = "請在輸入框填入您家中的 Wi-Fi 名稱 (SSID)。"
             alert.runModal()
+            wifiCheckbox.state = LocationGatekeeper.shared.isWiFiOnlyEnabled ? .on : .off  // 沒設定成功，開關退回原狀
             return
         }
 
-        let bindGateway = (wifiBindGatewayCheckbox.state == .on)
-        LocationGatekeeper.shared.setTargetWiFi(ssid: ssid, bindCurrentGateway: bindGateway)
+        LocationGatekeeper.shared.setTargetWiFi(ssid: ssid)
         reloadSettingsValues()
         onSettingsChanged?()
 
         let alert = NSAlert()
         alert.messageText = "Wi-Fi 綁定成功"
-        alert.informativeText = "已綁定 Wi-Fi: \(ssid)\n現在僅在連上該 Wi-Fi 時才會與溫濕度計連線；離網或切換其他網路時將徹底休眠停機。"
+        alert.informativeText = "已綁定 Wi-Fi: \(ssid)\n現在只有連上這個 Wi-Fi 時才會讀取溫濕度計；離開或換到其他網路就會暫停。"
         alert.runModal()
     }
 
@@ -544,11 +529,13 @@ extension DashboardWindowController {
     @objc private func handleCustomIntervalEntered() {
         let text = customIntervalField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         // 0.5 分鐘 ~ 24 小時；無效輸入就還原成目前設定
-        if let mins = Double(text), mins >= 0.5, mins <= 1440 {
+        let mins = Double(text).flatMap { (0.5...1440).contains($0) ? $0 : nil }
+        if let mins {
             onIntervalChanged?(mins * 60.0)
             onSettingsChanged?()
         }
         reloadSettingsValues()
+        if mins == nil && !text.isEmpty { warn(intervalCaption, "沒有變更：請輸入 0.5 到 1440 分鐘。") }
         customIntervalField.window?.makeFirstResponder(nil)
     }
 
@@ -573,14 +560,17 @@ extension DashboardWindowController {
     }
 
     /// 上限需大於下限且皆在 0~100；輸入無效就還原成目前設定
-    @objc private func handleHumidityThresholdEntered() {
+    @objc private func handleHumidityThresholdEntered(_ sender: NSTextField) {
         let high = Int(humidityHighField.stringValue.trimmingCharacters(in: .whitespaces))
         let low = Int(humidityLowField.stringValue.trimmingCharacters(in: .whitespaces))
+        var valid = false
         if let h = high, let l = low, (0...100).contains(h), (0...100).contains(l), l < h {
             NotificationManager.shared.humidityHigh = h
             NotificationManager.shared.humidityLow = l
+            valid = true
         }
         reloadSettingsValues()
+        if !valid { warn(sender === humidityHighField ? humidityHighCaption : humidityLowCaption, "沒有變更：請輸入 0 到 100，且上限要大於下限。") }
         humidityHighField.window?.makeFirstResponder(nil)
     }
 
@@ -627,6 +617,7 @@ extension DashboardWindowController {
         let devices = coordinator?.devices ?? []
         let primaryID = coordinator?.primaryID
         deviceRowIDs = devices.map(\.id)
+        deviceRowCaptions = [:]
 
         func small(_ title: String, _ width: CGFloat, _ action: Selector, tag: Int) -> NSButton {
             let b = NSButton(title: title, target: self, action: action)
@@ -645,8 +636,9 @@ extension DashboardWindowController {
             }
             controls.append(small("重新命名…", 78, #selector(handleRowRename(_:)), tag: i))
             controls.append(small("移除…", 56, #selector(handleRowRemove(_:)), tag: i))
-            let star = devices.count > 1 && isPrimary ? "  ★ 狀態列顯示中" : ""
+            let star = devices.count > 1 && isPrimary ? " · 狀態列顯示中" : ""
             addRow(to: card, title: device.name + star, caption: deviceCaption(device.id), controls: controls)
+            deviceRowCaptions[device.id] = card.lastCaption
         }
         let search = small("搜尋新裝置…", 96, #selector(handleSearchDevices), tag: -1)
         addRow(to: card, title: devices.isEmpty ? "尚未加入裝置" : "加入其他溫濕度計",
@@ -659,7 +651,12 @@ extension DashboardWindowController {
         return "\(DisplayRules.formatTemp(r.temperature))° · \(DisplayRules.formatHum(r.humidity))% · 電量 \(r.batteryPercent)% · \(state.status)"
     }
 
-    /// 裝置清單或讀數改變時重建裝置列；高度改變時把下面的區塊一起移動
+    /// 讀數或狀態改變只換文字：重建按鈕會讓鍵盤與 VoiceOver 的焦點消失
+    func refreshDeviceCaption(_ id: String) {
+        deviceRowCaptions[id]?.stringValue = deviceCaption(id)
+    }
+
+    /// 裝置清單改變時重建裝置列；高度改變時把下面的區塊一起移動
     func reloadDeviceSection() {
         guard let card = deviceCard else { return }
         let oldHeight = card.frame.height

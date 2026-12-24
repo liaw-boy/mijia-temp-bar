@@ -61,6 +61,12 @@ def history_path_for(device_id: str, base: Path) -> Path:
     return base / f"{file_id(device_id)}.json"
 
 
+def export_file_name(name: str, timestamp: int) -> str:
+    """匯出的檔案常會分享給別人：檔名用裝置名稱，不放藍牙位址 (雜湊也能反推)。"""
+    safe = re.sub(r"\W+", "_", name).strip("_") or "sensor"
+    return f"mijia_temp_history_{safe}_{timestamp}.csv"
+
+
 def clean_name(name: str) -> str:
     """去掉前後空白；空白或超過長度限制時丟出 ValueError。"""
     cleaned = name.strip()

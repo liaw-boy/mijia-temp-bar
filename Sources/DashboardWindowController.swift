@@ -49,6 +49,7 @@ final class DashboardWindowController: NSWindowController {
     var wifiCheckbox: NSSwitch!
     var wifiSSIDTextField: NSTextField!
     var wifiBindGatewayCheckbox: NSSwitch!
+    var isShown: () -> Bool = { true }
     var wifiGatewayInfoLabel: NSTextField!
     var wifiHintLabel: NSTextField!
     var updateStatusLabel: NSTextField!
@@ -63,6 +64,7 @@ final class DashboardWindowController: NSWindowController {
     var intervalPopUp: NSPopUpButton!
     var retentionPopUp: NSPopUpButton?
     var customIntervalField: NSTextField!
+    var intervalCaption: NSTextField?
 
     // 3. 外觀與通知
     var stylePopUp: NSPopUpButton!
@@ -71,10 +73,13 @@ final class DashboardWindowController: NSWindowController {
     var humidityAlertCheckbox: NSSwitch!
     var humidityHighField: NSTextField!
     var humidityLowField: NSTextField!
+    var humidityHighCaption: NSTextField?
+    var humidityLowCaption: NSTextField?
 
     // 4. 裝置與登入時自動啟動 (設定分頁)
     var deviceCard: SettingsSection?
     var deviceRowIDs: [String] = []   // 裝置列按鈕的 tag 對應的裝置
+    var deviceRowCaptions: [String: NSTextField] = [:]
     var launchAtLoginCheckbox: NSSwitch!
     var launchAtLoginCaption: NSTextField?
 
@@ -114,16 +119,12 @@ final class DashboardWindowController: NSWindowController {
     private func setupUI() {
         guard let win = window else { return }
 
-        // 底層深色霧面毛玻璃效果
-        let visualEffect = NSVisualEffectView(frame: win.contentView!.bounds)
-        visualEffect.autoresizingMask = [.width, .height]
-        visualEffect.material = .hudWindow
-        visualEffect.blendingMode = .withinWindow
-        visualEffect.state = .active
-        win.contentView = visualEffect
+        let page = PageView(frame: win.contentView!.bounds)
+        page.autoresizingMask = [.width, .height]
+        win.contentView = page
 
         mainContainer = NSView(frame: NSRect(x: 20, y: 15, width: 710, height: 595))
-        visualEffect.addSubview(mainContainer)
+        page.addSubview(mainContainer)
 
         setupHeaderBar()
         setupDashboardView()
@@ -147,6 +148,7 @@ final class DashboardWindowController: NSWindowController {
         devicePopUp.target = self
         devicePopUp.action = #selector(handleDeviceSelected)
         devicePopUp.toolTip = "選擇要查看的裝置"
+        devicePopUp.setAccessibilityLabel("裝置")
         headerBar.addSubview(devicePopUp)
 
         // 下拉選單只決定儀表板看哪一台；按這個按鈕才改狀態列顯示的主裝置 (只有一台時隱藏，放在右側時間下方)
@@ -160,15 +162,15 @@ final class DashboardWindowController: NSWindowController {
 
         modelBadgeLabel = NSTextField(labelWithString: "LYWSD03MMC")
         modelBadgeLabel.frame = NSRect(x: 210, y: 26, width: 85, height: 16)
-        modelBadgeLabel.font = NSFont.monospacedSystemFont(ofSize: 10, weight: .semibold)
-        modelBadgeLabel.textColor = NSColor(red: 0.35, green: 0.75, blue: 1.0, alpha: 1.0)
+        modelBadgeLabel.font = NSFont.systemFont(ofSize: 10, weight: .semibold)
+        modelBadgeLabel.textColor = .metricHumidity
         headerBar.addSubview(modelBadgeLabel)
 
         statusDotLabel = NSTextField(labelWithString: "● 連線正常 (省電輪詢模式)")
         statusDotLabel.frame = NSRect(x: 58, y: 5, width: 190, height: 16)
         statusDotLabel.lineBreakMode = .byTruncatingTail  // 完整文字在 tooltip
         statusDotLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
-        statusDotLabel.textColor = NSColor(red: 0.25, green: 0.88, blue: 0.50, alpha: 1.0)
+        statusDotLabel.textColor = .metricBattery
         headerBar.addSubview(statusDotLabel)
 
         // 中央頂部切換導覽分頁 (數據圖表 vs 偏好設定)
@@ -180,6 +182,7 @@ final class DashboardWindowController: NSWindowController {
         )
         topSegmentedControl.frame = NSRect(x: 255, y: 10, width: 200, height: 28)  // 置中
         topSegmentedControl.selectedSegment = 0
+        topSegmentedControl.setAccessibilityLabel("分頁")
         headerBar.addSubview(topSegmentedControl)
 
         // 最右側最後更新時間
@@ -187,7 +190,7 @@ final class DashboardWindowController: NSWindowController {
         lastUpdateLabel.frame = NSRect(x: 478, y: 16, width: 230, height: 16)
         lastUpdateLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         lastUpdateLabel.alignment = .right
-        lastUpdateLabel.textColor = NSColor(white: 0.55, alpha: 1.0)
+        lastUpdateLabel.textColor = .textSecondary
         headerBar.addSubview(lastUpdateLabel)
     }
 
@@ -236,6 +239,7 @@ final class DashboardWindowController: NSWindowController {
         let chartLabel = NSTextField(labelWithString: "歷史趨勢")
         chartLabel.frame = NSRect(x: 2, y: chartHeaderY - 3, width: 110, height: 22)
         chartLabel.font = NSFont.systemFont(ofSize: 13.5, weight: .semibold)
+        chartLabel.textColor = .textPrimary
         dashboardContainerView.addSubview(chartLabel)
 
         chartSegmentedControl = NSSegmentedControl(
@@ -246,6 +250,7 @@ final class DashboardWindowController: NSWindowController {
         )
         chartSegmentedControl.frame = NSRect(x: 120, y: chartHeaderY - 2, width: 310, height: 26)
         chartSegmentedControl.selectedSegment = 0
+        chartSegmentedControl.setAccessibilityLabel("圖表內容")
         dashboardContainerView.addSubview(chartSegmentedControl)
 
         rangePopUp = NSPopUpButton(frame: NSRect(x: 436, y: chartHeaderY - 2, width: 90, height: 26), pullsDown: false)
@@ -253,6 +258,7 @@ final class DashboardWindowController: NSWindowController {
         rangePopUp.selectItem(at: 1)
         rangePopUp.target = self
         rangePopUp.action = #selector(handleRangeChanged)
+        rangePopUp.setAccessibilityLabel("圖表時間範圍")
         dashboardContainerView.addSubview(rangePopUp)
 
         exportButton = NSButton(frame: NSRect(x: 532, y: chartHeaderY - 2, width: 86, height: 26))
@@ -281,23 +287,18 @@ final class DashboardWindowController: NSWindowController {
         x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat,
         category: String
     ) -> (NSView, NSTextField, NSTextField, MetricTrackView) {
-        let card = NSView(frame: NSRect(x: x, y: y, width: w, height: h))
-        card.wantsLayer = true
-        card.layer?.cornerRadius = 12
-        card.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.05).cgColor
-        card.layer?.borderWidth = 1.0
-        card.layer?.borderColor = NSColor(white: 1.0, alpha: 0.08).cgColor
+        let card = CardView(frame: NSRect(x: x, y: y, width: w, height: h))
 
         let headerLabel = NSTextField(labelWithString: category)
         headerLabel.frame = NSRect(x: 14, y: h - 24, width: w - 28, height: 16)
         headerLabel.font = NSFont.systemFont(ofSize: 12, weight: .medium)
-        headerLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
+        headerLabel.textColor = .textSecondary
         card.addSubview(headerLabel)
 
         let valLabel = NSTextField(labelWithString: "--")
         valLabel.frame = NSRect(x: 12, y: 35, width: w - 24, height: 38)
         valLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 30, weight: .semibold)
-        valLabel.textColor = .white
+        valLabel.textColor = .textPrimary
         card.addSubview(valLabel)
 
         let track = MetricTrackView(frame: NSRect(x: 10, y: 26, width: w - 20, height: 12))  // 軌道內縮後與文字左緣對齊
@@ -306,19 +307,19 @@ final class DashboardWindowController: NSWindowController {
         let subLabel = NSTextField(labelWithString: "載入中...")
         subLabel.frame = NSRect(x: 14, y: 8, width: w - 28, height: 16)
         subLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
-        subLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
+        subLabel.textColor = .textSecondary
         card.addSubview(subLabel)
 
         return (card, valLabel, subLabel, track)
     }
 
     /// 大數字配小一號的單位
-    private func setValue(_ label: NSTextField, _ number: String, unit: String, color: NSColor = .white) {
+    private func setValue(_ label: NSTextField, _ number: String, unit: String, color: NSColor = .textPrimary) {
         let text = NSMutableAttributedString(string: number, attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 30, weight: .semibold), .foregroundColor: color
         ])
         text.append(NSAttributedString(string: " " + unit, attributes: [
-            .font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor(white: 0.70, alpha: 1.0)
+            .font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor.textSecondary
         ]))
         label.attributedStringValue = text
     }
@@ -326,6 +327,7 @@ final class DashboardWindowController: NSWindowController {
     // MARK: - 分頁切換 (Tab Navigation)
     @objc private func handleTopTabChanged() {
         let tab = WindowTab(rawValue: topSegmentedControl.selectedSegment) ?? .dashboard
+        Motion.fade(mainContainer)
         switchTab(tab)
     }
 
@@ -396,13 +398,35 @@ final class DashboardWindowController: NSWindowController {
         let i = devicePopUp.indexOfSelectedItem
         guard popUpDeviceIDs.indices.contains(i) else { return }
         selectedDeviceID = popUpDeviceIDs[i]
+        Motion.fade(mainContainer)
         applySelectedState()
     }
 
-    /// 某台裝置有新讀數或狀態 (由 StatusBarController 呼叫)
+    /// 面板打開前補上關著時略過的更新，並選回主裝置
+    func prepareToShow() {
+        popUpDeviceIDs.forEach(refreshDeviceCaption)
+        selectDevice(coordinator?.primaryID)
+    }
+
+    /// 某台裝置有新讀數或狀態 (由 StatusBarController 呼叫)；面板關著時不做事，打開時由 prepareToShow 補上
     func deviceStateChanged(_ id: String) {
-        if id == selectedDeviceID { applySelectedState() }
-        reloadDeviceSection()  // 設定頁的裝置列顯示每台的讀數與狀態
+        guard isShown() else { return }
+        refreshDeviceCaption(id)  // 設定頁的裝置列顯示每台的讀數與狀態
+        guard id == selectedDeviceID else { return }
+        let values: [NSTextField] = [tempValueLabel, humValueLabel, batValueLabel]
+        let shown = values.map(\.attributedStringValue), status = statusDotLabel.stringValue, latest = chartView.latest
+        applySelectedState()
+        // 只有看得見的內容變了才動；字的顏色也算 (連不到時數字會變淡)
+        let changed = zip(values, shown).filter { $0.attributedStringValue != $1 }.map(\.0)
+        for label in changed { label.superview.map(Motion.fade) }
+        if !changed.isEmpty { Motion.fade(deviceView) }
+        if statusDotLabel.stringValue != status { Motion.fade(statusDotLabel) }
+        if chartView.latest != latest { Motion.fade(chartView) }
+    }
+
+    /// 藍牙開關狀態變了；面板關著時不做事，打開時由 prepareToShow 補上
+    func adapterStatusChanged() {
+        if isShown() { applySelectedState() }
     }
 
     func applySelectedState() {
@@ -411,12 +435,16 @@ final class DashboardWindowController: NSWindowController {
         modelBadgeLabel.isHidden = true  // 位置讓給「設為狀態列」按鈕；連線模式在右鍵選單的裝置資訊裡
         let isPrimary = device != nil && device?.id == coordinator?.primaryID
         let multiple = (coordinator?.devices.count ?? 0) > 1
-        primaryButton.title = isPrimary ? "★ 狀態列顯示中" : "顯示在狀態列"
+        primaryButton.title = isPrimary ? "狀態列顯示中" : "顯示在狀態列"
+        primaryButton.image = isPrimary ? NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil) : nil
+        primaryButton.imagePosition = isPrimary ? .imageLeading : .noImage
+        primaryButton.imageHugsTitle = true
         primaryButton.isEnabled = device != nil && !isPrimary
         primaryButton.isHidden = device == nil || !multiple
         // 有按鈕時時間往上移，兩者疊成右側一欄；沒有就垂直置中
         lastUpdateLabel.frame.origin.y = primaryButton.isHidden ? 16 : 27
         refreshButton.isEnabled = device?.kind == .stock  // 開源廣播裝置本來就持續更新
+        refreshButton.toolTip = device?.kind == .broadcast ? "這台會自己持續送出數據，不需要手動更新" : nil
         let state = selectedDeviceID.flatMap { coordinator?.state(for: $0) } ?? DeviceState()
         if let r = state.reading {
             showReading(r, outdated: DisplayRules.isOutdated(state, interval: UserDefaults.standard.double(forKey: "RefreshIntervalSeconds")))
@@ -439,10 +467,11 @@ final class DashboardWindowController: NSWindowController {
         let (text, reachable) = statusInfo()
         statusDotLabel.stringValue = "● \(text)"
         statusDotLabel.toolTip = text
+        statusDotLabel.setAccessibilityValue(text)  // 不唸前面的圓點
         switch reachable {
-        case true?: statusDotLabel.textColor = NSColor(red: 0.25, green: 0.88, blue: 0.50, alpha: 1.0)
-        case false?: statusDotLabel.textColor = NSColor(red: 1.0, green: 0.65, blue: 0.20, alpha: 1.0)
-        case nil: statusDotLabel.textColor = NSColor(red: 0.35, green: 0.75, blue: 1.0, alpha: 1.0)
+        case true?: statusDotLabel.textColor = .metricBattery
+        case false?: statusDotLabel.textColor = .statusAttention
+        case nil: statusDotLabel.textColor = .metricHumidity
         }
     }
 
@@ -454,11 +483,11 @@ final class DashboardWindowController: NSWindowController {
     private func showEmpty() {
         for label in [tempValueLabel, humValueLabel, batValueLabel] {
             label?.stringValue = "--"
-            label?.textColor = .white
+            label?.textColor = .textPrimary
         }
         for label in [tempSubLabel, humSubLabel, batSubLabel] { label?.stringValue = "尚無數據" }
-        batSubLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
-        for track in [tempTrack, humTrack, batTrack] { track?.show(color: .white, band: nil) }
+        batSubLabel.textColor = .textSecondary
+        for track in [tempTrack, humTrack, batTrack] { track?.show(color: .textSecondary, band: nil) }
         deviceView.temperature = nil
         deviceView.humidity = nil
         deviceView.batteryPercent = nil
@@ -468,9 +497,9 @@ final class DashboardWindowController: NSWindowController {
 
     /// outdated：連不到裝置，數字是上次讀到的；調暗並寫明多久以前，免得被當成現在的讀數
     private func showReading(_ r: SensorReading, outdated: Bool) {
-        let valueColor = outdated ? NSColor(white: 0.55, alpha: 1.0) : .white
+        let valueColor: NSColor = outdated ? .textSecondary : .textPrimary
         let age = DisplayRules.ageText(since: r.lastUpdated)
-        func trackColor(_ color: NSColor) -> NSColor { outdated ? NSColor(white: 0.55, alpha: 1.0) : color }
+        func trackColor(_ color: NSColor) -> NSColor { outdated ? .textSecondary : color }
         setValue(tempValueLabel, String(format: "%.1f", r.temperature), unit: "°C", color: valueColor)
         if let range = selectedHistory?.todayTemperatureRange() {
             tempSubLabel.stringValue = String(format: "今日 %.1f° ~ %.1f°", range.min, range.max)
@@ -494,7 +523,7 @@ final class DashboardWindowController: NSWindowController {
             batSubLabel.textColor = .metricWarning
         } else {
             batSubLabel.stringValue = String(format: "%.3f V · 正常", r.voltage)
-            batSubLabel.textColor = NSColor(white: 0.70, alpha: 1.0)
+            batSubLabel.textColor = .textSecondary
         }
 
         deviceView.temperature = r.temperature
@@ -509,16 +538,21 @@ final class DashboardWindowController: NSWindowController {
 
     func reloadData() {
         chartView.maxGap = DeviceHistory.chartGap(interval: UserDefaults.standard.double(forKey: "RefreshIntervalSeconds"))
-        chartView.updatePoints(selectedHistory?.points ?? [])
+        let points = selectedHistory?.points ?? []
+        chartView.updatePoints(points)
+        exportButton.isEnabled = !points.isEmpty
     }
 
     @objc private func handleRangeChanged() {
         let ranges: [TimeInterval?] = [6 * 3600, 24 * 3600, 7 * 86400, nil]
         let i = rangePopUp.indexOfSelectedItem
-        if ranges.indices.contains(i) { chartView.timeRange = ranges[i] }
+        guard ranges.indices.contains(i) else { return }
+        Motion.fade(chartView)
+        chartView.timeRange = ranges[i]
     }
 
     @objc private func handleChartSegmentChanged() {
+        Motion.fade(chartView)
         switch chartSegmentedControl.selectedSegment {
         case 0: chartView.dataType = .overview
         case 1: chartView.dataType = .temperature

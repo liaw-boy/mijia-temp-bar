@@ -13,6 +13,7 @@ final class DeviceSearchWindowController: NSWindowController, NSWindowDelegate {
     private var progress: NSProgressIndicator?
     private var countLabel: NSTextField?
     private var checks: [(NSButton, DiscoveredDevice)] = []
+    private var addButton: NSButton?
 
     init(duration: TimeInterval, existingIDs: @escaping () -> Set<String>) {
         self.duration = duration
@@ -70,10 +71,10 @@ final class DeviceSearchWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// 掃描中的進度回報 (progress 0~1，藍牙就緒後才會前進)
-    func update(_ found: [DiscoveredDevice], progress value: Double) {
+    func update(_ found: [DiscoveredDevice], progress value: Double, waiting: String?) {
         let n = DeviceDiscovery.newCandidates(found, existingIDs: existingIDs()).count
         progress?.doubleValue = value
-        countLabel?.stringValue = "已找到 \(n) 台尚未加入的溫濕度計"
+        countLabel?.stringValue = DeviceDiscovery.progressText(newCount: n, waiting: waiting)
     }
 
     // MARK: - 階段二：勾選清單
@@ -89,7 +90,7 @@ final class DeviceSearchWindowController: NSWindowController, NSWindowDelegate {
         } else {
             stack.addArrangedSubview(NSTextField(labelWithString: "勾選要加入的溫濕度計 (訊號越強越靠近)："))
             for c in fresh {
-                let check = NSButton(checkboxWithTitle: DeviceDiscovery.label(c), target: nil, action: nil)
+                let check = NSButton(checkboxWithTitle: DeviceDiscovery.label(c), target: self, action: #selector(handleCheck))
                 check.state = fresh.count == 1 ? .on : .off
                 check.toolTip = c.id
                 checks.append((check, c))
@@ -97,12 +98,19 @@ final class DeviceSearchWindowController: NSWindowController, NSWindowDelegate {
             }
             let add = button("加入所選", #selector(handleAdd))
             add.keyEquivalent = "\r"
+            addButton = add
+            handleCheck()
             stack.addArrangedSubview(buttonRow([button("重新搜尋", #selector(handleRetry)), button("取消", #selector(handleClose)), add]))
         }
         present()
     }
 
     // MARK: - 事件
+
+    /// 沒勾選就不能按「加入所選」，免得按了視窗直接關掉、什麼都沒加
+    @objc private func handleCheck() {
+        addButton?.isEnabled = checks.contains { $0.0.state == .on }
+    }
 
     @objc private func handleAdd() {
         let chosen = checks.filter { $0.0.state == .on }.map(\.1)
@@ -149,6 +157,7 @@ final class DeviceSearchWindowController: NSWindowController, NSWindowDelegate {
     private func button(_ title: String, _ action: Selector) -> NSButton {
         let b = NSButton(title: title, target: self, action: action)
         b.bezelStyle = .rounded
+        if action == #selector(handleClose) { b.keyEquivalent = "\u{1b}" }  // Esc 關閉
         return b
     }
 

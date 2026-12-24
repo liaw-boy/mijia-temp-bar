@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        HistoryManager.flush()
         mijiaLog("MijiaTempBar 正在退出...")
     }
 }

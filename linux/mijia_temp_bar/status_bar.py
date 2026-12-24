@@ -67,6 +67,7 @@ class StatusBarController:
         self._last_status_write = 0.0
         self._discovery_dialog: Optional[device_dialogs.DiscoveryDialog] = None
         self._retention_generation = 0  # 每次延長保存天數加一
+        self._backfill = device_history.BackfillProgress(settings)
         self._gap_generation: Dict[str, int] = {}  # 各裝置開始查空白時的 generation
         self._last_tray_key: Optional[tuple] = None
         self._menu: Optional[Gtk.Menu] = None
@@ -416,19 +417,17 @@ class StatusBarController:
         self._schedule_status_write()
 
     def history_gap_start(self, device_id: str, interval: float) -> Optional[float]:
+        if self._backfill.paused(device_id):
+            return None
         self._gap_generation[device_id] = self._retention_generation
-        covered = settings.get(device_history.COVERED_KEY)
-        covered_until = covered.get(device_id) if isinstance(covered, dict) else None
-        if not isinstance(covered_until, (int, float)):
-            covered_until = None
         timestamps = [p.timestamp for p in HistoryManager.for_device(device_id).points]
         retention = device_history.retention_days(settings.get(device_history.RETENTION_KEY))
-        return device_history.gap_start(timestamps, time.time(), covered_until, interval, retention)
+        return device_history.gap_start(timestamps, time.time(), self._backfill.covered(device_id), interval, retention)
 
     def history_retention_extended(self) -> None:
         """保存天數變長：清掉「裝置歷史已讀到哪裡」，讓更早的空白也能補。"""
         self._retention_generation += 1
-        settings.set(device_history.COVERED_KEY, {})
+        self._backfill.reset()
         self.bluetooth_manager.reset_history_retry()
 
     def did_receive_hourly_history(self, device_id: str, records: list, device_now: int,
@@ -437,25 +436,22 @@ class StatusBarController:
             return
         # 讀歷史途中延長了保存天數：那次的「已讀到」是照舊天數算的，不寫回去，否則新納入的空白永遠不補
         stale = self._gap_generation.get(device_id) != self._retention_generation
-        if covered_through is not None and not stale:  # 裝置歷史已讀到這裡：之前補不到的空白 (裝置也沒紀錄) 之後不再重讀
-            covered = settings.get(device_history.COVERED_KEY)
-            covered = dict(covered) if isinstance(covered, dict) else {}
-            covered[device_id] = covered_through
-            settings.set(device_history.COVERED_KEY, covered)
+        through = None if stale else covered_through  # 之前補不到的空白 (裝置也沒紀錄) 之後不再重讀
         history = HistoryManager.for_device(device_id)
         before = len(history.points)
         merged = device_history.fill(history.points, records, device_now, time.time(),
                                      reading.voltage, reading.battery_percent)
-        if len(merged) > before:
-            history.replace_all(merged)
+        # 沒有新增也要寫：上次可能只補進記憶體、沒寫進檔案
+        if len(merged) == before and through is None:
+            return
+        if self._backfill.save(merged, history, device_id, through) and len(merged) > before:
             mijia_log(f"用裝置歷史補上 {len(merged) - before} 筆空白 [{device_id}]")
 
     def _record_history(self, device_id: str, reading: SensorReading) -> None:
         """開源廣播依更新間隔取樣 (避免每幾秒就寫一次檔)；原廠讀數每筆都記錄。"""
         history = HistoryManager.for_device(device_id)
-        last = history.last_point
-        if (not reading.is_broadcast or last is None
-                or time.time() - last.timestamp >= self.bluetooth_manager.refresh_interval):
+        if not reading.is_broadcast or device_history.should_sample(
+                history.points, time.time(), self.bluetooth_manager.refresh_interval):
             history.add_point(
                 temp=reading.temperature,
                 hum=reading.humidity,

@@ -6,8 +6,9 @@
 
 import math
 import struct
+import time
 from dataclasses import dataclass
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .history import HistoryPoint
 
@@ -52,15 +53,23 @@ def gap_start(timestamps: Sequence[float], now: float, covered_until: Optional[f
     """
     recent = max(GAP_THRESHOLD, interval + 600)
     detail_start = now - DETAIL_DAYS * 86400
-    prev = max(now - retention * 86400, covered_until or 0.0)
+    # 電腦時間曾經走快時會留下未來的時間，不採用
+    prev = max(now - retention * 86400, covered_until if covered_until and covered_until <= now else 0.0)
     for t in timestamps:
-        if t <= prev:
+        if t <= prev or t > now:
             continue
         threshold = 2 * 3600 + 600 if t <= detail_start else recent
         if t - prev > threshold:
             return prev
         prev = t
     return prev if now - prev > recent else None
+
+
+def should_sample(points: Sequence[HistoryPoint], now: float, interval: float) -> bool:
+    """開源廣播每隔更新間隔才記一筆。"""
+    # 電腦時間曾經走快時會留下未來的讀數：只看現在以前的
+    last = next((p.timestamp for p in reversed(points) if p.timestamp <= now), None)
+    return last is None or now - last >= interval
 
 
 def chunk_end(start: int, total: int) -> int:
@@ -76,7 +85,8 @@ def real_end(record: HourlyRecord, device_now: int, now: float) -> float:
 def compact(points: Sequence[HistoryPoint], now: float, retention: int) -> List[HistoryPoint]:
     """清掉超過保存天數的資料；超過 30 天的合併成每小時一筆 (放在該小時中間，數值取平均)。重複執行結果不變。"""
     cutoff = now - retention * 86400
-    detail_start = now - DETAIL_DAYS * 86400
+    # 對齊整點：整個小時都超過 30 天才合併，否則每 5 分鐘併一筆，平均會偏向後面的讀數
+    detail_start = (now // 3600 - DETAIL_DAYS * 24) * 3600
     result: List[HistoryPoint] = []
     bucket: List[HistoryPoint] = []
     bucket_hour = None
@@ -170,3 +180,38 @@ def fill(existing: Sequence[HistoryPoint], records: Iterable[HourlyRecord], devi
     if not added:
         return list(existing)
     return sorted([*existing, *added], key=lambda p: p.timestamp)
+
+
+class BackfillProgress:
+    """裝置歷史補到哪裡 (每台裝置)。寫進歷史檔才記，否則那段空白再也不會補；
+    寫不進去時先停一陣子不讀，否則同一段空白每次輪詢都會重讀，耗溫濕度計的電池。"""
+
+    def __init__(self, store, clock=time.monotonic) -> None:
+        self._store = store
+        self._clock = clock
+        self._failed_at: Dict[str, float] = {}
+
+    def covered(self, device_id: str) -> Optional[float]:
+        raw = self._store.get(COVERED_KEY)
+        value = raw.get(device_id) if isinstance(raw, dict) else None
+        return value if isinstance(value, (int, float)) else None
+
+    def paused(self, device_id: str) -> bool:
+        failed = self._failed_at.get(device_id)
+        return failed is not None and self._clock() - failed < RETRY_INTERVAL
+
+    def save(self, points: List[HistoryPoint], history, device_id: str, through: Optional[float]) -> bool:
+        """寫入補好的歷史，成功才記下補到 through；回傳是否寫成功。"""
+        if not history.replace_all(points):
+            self._failed_at[device_id] = self._clock()
+            return False
+        self._failed_at.pop(device_id, None)
+        if through is not None:
+            raw = self._store.get(COVERED_KEY)
+            self._store.set(COVERED_KEY, {**(raw if isinstance(raw, dict) else {}), device_id: through})
+        return True
+
+    def reset(self) -> None:
+        """保存天數變長：從頭再補。"""
+        self._failed_at.clear()
+        self._store.set(COVERED_KEY, {})

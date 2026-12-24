@@ -25,7 +25,15 @@ func hex(_ s: String) -> Data {
     return data
 }
 
-let A = "88630D87-3210-EEC1-3500-85ECCF03B726"
+let A = "AAAAAAAA-0000-4000-8000-000000000001"
+// 子程序：模擬正常結束程式，看還沒寫的讀數有沒有存進檔案
+if let i = CommandLine.arguments.firstIndex(of: "--exit-save") {
+    let h = HistoryManager.forDevice(A, in: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
+    h.addPoint(temp: 20, hum: 50, volt: 3, battery: 100)
+    h.addPoint(temp: 21, hum: 50, volt: 3, battery: 100)
+    HistoryManager.flush()  // main.swift 的 applicationWillTerminate 只做這件事
+    exit(0)
+}
 let B = "11111111-2222-3333-4444-555555555555"
 
 // MARK: - 解析
@@ -159,6 +167,39 @@ do {
     h.addPoint(temp: 20, hum: 50, volt: 3, battery: 100)
     check(HistoryManager.forDevice(B, in: dir).points.isEmpty, "每台獨立")
     check(h.todayTemperatureRange()?.min == 20, "今日範圍")
+    // 寫檔在背景進行、一分鐘最多一次；結束程式前補寫，整批寫回則當場寫完
+    let file = dir.appendingPathComponent("\(DeviceList.fileID(A)).json")
+    func saved() -> [Double] { HistoryManager(storageURL: file).points.map(\.temperature) }
+    for t in [21.0, 22, 23] { h.addPoint(temp: t, hum: 50, volt: 3, battery: 100) }
+    HistoryManager.forDevice(B, in: dir).replaceAll([])  // 寫檔依序執行：另一台寫完，前面排的也都寫完了
+    check(saved() == [20], "短時間內的多筆讀數不會每筆都重寫整個檔案")
+    HistoryManager.flush()
+    check(saved() == [20, 21, 22, 23], "結束前補寫所有讀數")
+    h.addPoint(temp: 24, hum: 50, volt: 3, battery: 100)
+    h.replaceAll(h.points)
+    check(saved() == [20, 21, 22, 23, 24], "整批寫回後檔案立刻是新的")
+    let exitDir = testRoot.appendingPathComponent("exit", isDirectory: true)
+    let child = Process()
+    child.executableURL = Bundle.main.executableURL
+    child.arguments = ["--exit-save", exitDir.path]
+    try! child.run()
+    child.waitUntilExit()
+    let exited = HistoryManager(storageURL: exitDir.appendingPathComponent("\(DeviceList.fileID(A)).json"))
+    check(exited.points.map(\.temperature) == [20, 21], "正常結束程式時讀數都存進檔案")
+
+    // 補歷史：寫進檔案才記補到哪裡；寫不進去就先停止補讀，過一陣子再試
+    let store = MemoryStore()
+    var progress = BackfillProgress(store: store)
+    let blockedDir = dir.appendingPathComponent("blocked")
+    try! Data("x".utf8).write(to: blockedDir)  // 同名的檔案擋住資料夾，寫不進去
+    let through = Date(timeIntervalSince1970: 1000)
+    let blocked = HistoryManager.forDevice(A, in: blockedDir)
+    check(!progress.save(h.points, to: blocked, id: A, through: through, uptime: 100), "寫不進去要回報")
+    check(progress.covered(A) == nil && progress.isPaused(A, uptime: 200) && !progress.isPaused(B, uptime: 200), "沒寫進檔案不記補到哪裡，也不馬上重讀")
+    check(!progress.isPaused(A, uptime: 100 + BackfillProgress.retryInterval), "三小時後再試")
+    try! FileManager.default.removeItem(at: blockedDir)
+    check(progress.save(h.points, to: blocked, id: A, through: through, uptime: 300), "恢復後寫得進去")
+    check(progress.covered(A) == through && !progress.isPaused(A, uptime: 301), "寫進檔案後才記補到哪裡")
     let broken = dir.appendingPathComponent("broken.json")
     try! Data("{bad".utf8).write(to: broken)
     check(HistoryManager(storageURL: broken).points.isEmpty, "損毀檔讀為空")
@@ -166,9 +207,26 @@ do {
     check(backups.count == 1, "損毀檔另存")
     let unreadable = dir.appendingPathComponent("unreadable.json")
     try! FileManager.default.createDirectory(at: unreadable, withIntermediateDirectories: true)
-    HistoryManager(storageURL: unreadable).addPoint(temp: 20, hum: 50, volt: 3, battery: 100)
+    let readOnly = HistoryManager(storageURL: unreadable)
+    readOnly.addPoint(temp: 20, hum: 50, volt: 3, battery: 100)
+    check(!readOnly.replaceAll(readOnly.points), "唯讀時整批寫回要回報沒有寫入")
     var isDir: ObjCBool = false
     check(FileManager.default.fileExists(atPath: unreadable.path, isDirectory: &isDir) && isDir.boolValue, "讀不到的歷史檔不會被覆蓋")
+}
+
+// MARK: - 損毀或不認得的封包 (與 linux/tests/test_parsers.py 相同)
+do {
+    let bthome = hex("40" + "0001" + "015a" + "022909" + "03d711" + "0c860b")
+    check(AdvertisementParser.parseStockGATT(hex("1b09203c0b"))?.temperature == 23.31, "原廠：正常封包")
+    check(AdvertisementParser.parseStockGATT(hex("ffffffffff")) == nil, "原廠：濕度 255% 丟棄")
+    check(AdvertisementParser.parseStockGATT(hex("ff7f323c0b")) == nil, "原廠：327°C 丟棄")
+    check(AdvertisementParser.parseEnvironmental(hex("a4c13800000100eb2d570b8601"))?.temperature == 23.5, "ATC1441：正常封包")
+    check(AdvertisementParser.parseEnvironmental(hex("010000 38c1a4 2909 d711 860b 57 01 05".replacingOccurrences(of: " ", with: "")))?.humidity == 45.67, "pvvx：正常封包")
+    check(AdvertisementParser.parseEnvironmental(hex("a4c13800000100eb2d5700")) == nil, "加密廣播 (11 bytes) 不能當成讀數")
+    check(AdvertisementParser.parseEnvironmental(hex("a4c13800000100eb2d570b86")) == nil, "截斷的 ATC1441 丟棄")
+    // 濕度 655.35% 的 pvvx 封包，改用 ATC1441 解讀會變成看似合理的 1.0°C / 0%
+    check(AdvertisementParser.parseEnvironmental(hex("01000038c1a4000a00ff860b570105")) == nil, "損毀的 pvvx 不改用別的格式解讀")
+    check(AdvertisementParser.broadcastMeasurement(["181A": hex("0102"), "FCD2": bthome])?.temperature == 23.45, "181A 解不開時改讀 BTHome")
 }
 
 // MARK: - 通知規則
@@ -178,6 +236,30 @@ do {
     check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 10, voltage: 2.5, now: t(1500)) == (false, t(1000)), "低電量冷卻")
     check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 80, voltage: 3.0, now: t(1500)) == (false, nil), "換電池重置")
     check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 25, voltage: 2.8, now: t(1500)) == (false, t(1000)), "未回升保留冷卻")
+    // 2.60V 換算約 55%：電壓在門檻附近跳動時，不能把 24 小時冷卻清掉
+    check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 56, voltage: 2.61, now: t(1500)) == (false, t(1000)), "電壓在門檻附近保留冷卻")
+    check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 67, voltage: 2.71, now: t(1500)) == (false, nil), "電壓明顯回升才重置")
+
+    // 電壓損毀 (0V / 65V)：溫濕度照用；真的低電量提醒過後，壞封包不能被當成換了新電池
+    let mac = "a4c138000001", tail = "00eb2d"
+    let low = AdvertisementParser.parseEnvironmental(hex(mac + tail + "32" + "09f6" + "01"))!  // 50% 2.550V
+    check(low.voltage == 2.55 && LowBatteryPolicy.isLow(percent: low.batteryPercent, voltage: low.voltage), "2.55V 是低電量")
+    for volt in ["0000", "ffff"] {
+        let bad = AdvertisementParser.parseEnvironmental(hex(mac + tail + "32" + volt + "01"))!
+        check(bad.temperature == 23.5 && (1.8...3.7).contains(bad.voltage), "電壓不合理仍保留溫濕度：\(bad.voltage)")
+        check(LowBatteryPolicy.next(lastAlert: t(1000), percent: bad.batteryPercent, voltage: bad.voltage, now: t(1500)) == (false, t(1000)), "壞封包不清除冷卻")
+        check(!LowBatteryPolicy.next(lastAlert: nil, percent: bad.batteryPercent, voltage: bad.voltage, now: t(1500)).notify, "壞封包不自己觸發提醒")
+    }
+    let badPVVX = AdvertisementParser.parseEnvironmental(hex("010000" + "38c1a4" + "2909d711" + "ffff" + "57" + "0105"))
+    check(badPVVX?.humidity == 45.67 && badPVVX?.voltage ?? 9 < 3, "pvvx 電壓不合理")
+    check(AdvertisementParser.parseEnvironmental(hex(mac + tail + "64" + "0ce4" + "01"))?.voltage == 3.3, "新電池 3.3V 照實顯示")
+    check(AdvertisementParser.parseBTHome(hex("40" + "0132" + "022909" + "03d711" + "0cffff"))?.voltage == 2.61, "BTHome 也用電量估計")
+
+    // 系統時間往回調：上次時間在未來，當作到期
+    check(LowBatteryPolicy.next(lastAlert: t(900_000), percent: 10, voltage: 2.5, now: t(1000)) == (true, t(1000)), "時間往回調後低電量仍會提醒")
+    var back = HumidityMonitor()
+    _ = back.check(humidity: 75, high: 70, low: 30, now: t(900_000))
+    check(back.check(humidity: 75, high: 70, low: 30, now: t(1000)) == .high, "時間往回調後濕度仍會提醒")
 
     var m = HumidityMonitor()
     check(m.check(humidity: 75, high: 70, low: 30, now: t(0)) == .high, "濕度過高通知")
@@ -187,6 +269,11 @@ do {
     check(m.check(humidity: 75, high: 70, low: 30, now: t(HumidityMonitor.repeatInterval)) == .high, "3 小時再提醒")
     var other = HumidityMonitor()
     check(other.check(humidity: 55, high: 70, low: 30, now: t(1)) == nil && m.state == .high, "每台狀態獨立")
+    // 上下限只差 3% 時，回到範圍內也要能重新武裝
+    var narrow = HumidityMonitor()
+    check(narrow.check(humidity: 55, high: 50, low: 47, now: t(0)) == .high, "窄範圍：過高通知")
+    check(narrow.check(humidity: 48, high: 50, low: 47, now: t(10)) == nil, "窄範圍：回到範圍內")
+    check(narrow.check(humidity: 55, high: 50, low: 47, now: t(20)) == .high, "窄範圍：再次過高要通知")
 }
 
 // MARK: - 顯示規則與搜尋
@@ -244,6 +331,8 @@ do {
     check(DeviceDiscovery.candidate(id: A, name: "LYWSD03MMC", rssi: -50, serviceData: ["FCD2": bt])?.kind == .broadcast, "搜尋：可解析廣播優先")
     check(DeviceDiscovery.candidate(id: A, name: "", rssi: -50, serviceData: ["FCD2": bt])?.name == "BTHome 溫濕度計", "搜尋：無名稱")
     check(DeviceDiscovery.candidate(id: A, name: "Phone", rssi: -40, serviceData: [:]) == nil, "搜尋：無關裝置")
+    let long = String(repeating: "長", count: 200)
+    check(DeviceDiscovery.candidate(id: A, name: long + "LYWSD03MMC", rssi: -50, serviceData: [:])?.name.count == DeviceList.maxNameLength, "搜尋：名稱過長要縮短，分類不受影響")
     let c1 = DiscoveredDevice(id: A, name: "a", kind: .stock, rssi: -80, measurement: nil)
     let c2 = DiscoveredDevice(id: B, name: "b", kind: .stock, rssi: nil, measurement: nil)
     let c3 = DiscoveredDevice(id: "C", name: "c", kind: .stock, rssi: -40, measurement: nil)
@@ -251,6 +340,10 @@ do {
     check(DeviceDiscovery.merge(DiscoveredDevice(id: A, name: "x", kind: .broadcast, rssi: -50, measurement: nil),
                                 DiscoveredDevice(id: A, name: "", kind: .stock, rssi: -70, measurement: nil)) ==
           DiscoveredDevice(id: A, name: "x", kind: .broadcast, rssi: -50, measurement: nil), "搜尋：合併")
+    // 127 是藍牙規格的「沒有訊號值」，不是最強訊號
+    check(DeviceDiscovery.progressText(newCount: 0, waiting: "電腦藍牙已關閉") == "等待藍牙：電腦藍牙已關閉", "搜尋：藍牙沒開要說明原因")
+    check(DeviceDiscovery.progressText(newCount: 2, waiting: nil).contains("2 台"), "搜尋：掃描中顯示台數")
+    check(DeviceDiscovery.candidate(id: A, name: "LYWSD03MMC", rssi: 127, serviceData: [:])?.rssi == nil, "搜尋：127 視為沒有訊號值")
 
     let payload = StatusFile.payload(devices: [DeviceRecord(id: A, name: "客廳", kind: .stock), DeviceRecord(id: B, name: "臥室", kind: .broadcast)],
                                      states: [A: up], primaryID: A, displayedID: A, interval: 300, adapterStatus: nil)
@@ -316,6 +409,41 @@ do {
     check(!g4.afterPendingDue(now: t0 + 9000), "補讀過不再讀")
     _ = g4.afterNetworkChange(office, now: t0 + 1700)
     check(g4.pendingDueAt != nil && g4.afterWake(now: t0 + 1800) && g4.pendingDueAt == nil, "喚醒取消待補讀")
+
+    // 系統時間往回調：上次觸發落在未來，當作到期
+    var g5 = ReprobeGate()
+    _ = g5.afterNetworkChange(home, now: t0)
+    check(g5.afterWake(now: t0 + 90_000) && g5.afterWake(now: t0), "時間往回調後喚醒照樣重讀")
+    check(g5.afterNetworkChange(office, now: t0 + 90_000) && g5.afterNetworkChange(home, now: t0 + 500), "時間往回調後換網路照樣重讀")
+    check(!g5.afterNetworkChange(office, now: t0 + 600) && g5.afterPendingDue(now: t0 - 5000), "時間往回調後補讀不會等到舊的時間")
+
+    // 讀閘道：外部輸出要先確認是 IP 才交給 arp；指令卡住或不存在都要能回來
+    var asked: [[String]] = []
+    func read(_ gateway: String) -> NetworkSignature {
+        asked = []
+        return NetworkSignature.readCurrent { path, args in
+            asked.append(args)
+            return path.hasSuffix("route") ? "gateway: \(gateway)\ninterface: en0\n" : "? (192.0.2.1) at 2:0:0:0:0:1 on en0"
+        }
+    }
+    check(read("192.0.2.1") == NetworkSignature(gatewayIP: "192.0.2.1", gatewayMAC: "2:0:0:0:0:1") && asked.count == 2, "正常閘道")
+    for odd in ["-ad", "link#12", "192.0.2.1 -d", "example.com"] {
+        check(read(odd) == NetworkSignature() && asked.count == 1, "不是 IP 的閘道不交給 arp：\(odd)")
+    }
+    let began = Date()
+    check(NetworkSignature.run("/bin/sleep", ["30"], timeout: 0.3) == nil && Date().timeIntervalSince(began) < 15, "指令卡住會逾時")
+    // 不理會結束要求的指令：強制結束同一個行程，而且不會一直等
+    let pidFile = FileManager.default.temporaryDirectory.appendingPathComponent("stubborn-\(UUID().uuidString)")
+    let stubborn = Date()
+    check(NetworkSignature.run("/bin/sh", ["-c", "trap '' TERM; echo $$ > \"$0\"; exec /bin/sleep 20", pidFile.path], timeout: 1, killDelay: 0.3) == nil
+          && Date().timeIntervalSince(stubborn) < 15, "指令不理會結束要求也不會一直等")
+    let stubbornPID = (try? String(contentsOf: pidFile, encoding: .utf8)).flatMap { Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    let killLimit = Date().addingTimeInterval(10)
+    while let pid = stubbornPID, kill(pid, 0) == 0, Date() < killLimit { Thread.sleep(forTimeInterval: 0.02) }
+    check(stubbornPID.map { kill($0, 0) } == -1, "不理會結束要求的指令會被強制結束")
+    try? FileManager.default.removeItem(at: pidFile)
+    check(NetworkSignature.run("/nonexistent/command", []) == nil, "指令無法啟動")
+    check(NetworkSignature.run("/bin/echo", ["ok"]) == "ok\n", "指令正常結束")
 
     // route、arp 輸出解析 (macOS 格式)
     let route = """
@@ -390,6 +518,13 @@ do {
     check(DeviceHistory.startIndex(total: 1000, stored: 1000, since: now.addingTimeInterval(-60 * 86400), now: now) == 0, "裝置沒存那麼久就從最舊的開始")
     check(DeviceHistory.chunkEnd(start: 0, total: 1000) == 719 && DeviceHistory.chunkEnd(start: 900, total: 1000) == 999, "一次最多讀 720 筆")
     check(DeviceHistory.chunkEnd(start: UInt32.max - 1, total: UInt32.max) == UInt32.max - 1, "裝置回報的筆數接近上限也不會溢位")
+    // 電腦時間曾經走快、之後調回來：留下的未來讀數與「已讀到」不能讓每次輪詢都重讀歷史，也不能讓空白永遠不補
+    let future = now.addingTimeInterval(86400)
+    check(DeviceHistory.gapStart(points: recent + [future], now: now, coveredUntil: now.addingTimeInterval(-86400 - 60)) == nil, "未來的讀數不算空白")
+    check(DeviceHistory.gapStart(points: holed, now: now, coveredUntil: future) != nil, "未來的「已讀到」不採用")
+    let ahead = [now.addingTimeInterval(-600), future].map { HistoryPoint(timestamp: $0, temperature: 20, humidity: 50, voltage: 3, batteryPercent: 90) }
+    check(DeviceHistory.shouldSample(points: ahead, now: now, interval: 300), "有未來的讀數時廣播仍要記錄")
+    check(!DeviceHistory.shouldSample(points: ahead, now: now, interval: 900), "未到間隔不記錄")
     check(DeviceHistory.gapStart(points: [], now: now, coveredUntil: nil, retentionDays: 90) == now.addingTimeInterval(-90 * 86400), "補空白範圍跟著保存天數")
     // 超過 30 天的部分每小時一筆，不算空白；超過 2 小時沒資料才算
     let hourlyOld = stride(from: 60 * 86400.0, through: 31 * 86400, by: -3600).map { now.addingTimeInterval(-$0) }
@@ -408,6 +543,10 @@ do {
     check(compacted[0].temperature == 21 && compacted[0].timestamp == base.addingTimeInterval(-40 * 86400 + 1800), "合併後放在該小時中間並取平均")
     check(Array(compacted[1...]) == [pt(86400, 25), pt(86400 - 300, 26)], "最近 30 天完整保留")
     check(DeviceHistory.compact(compacted, now: base, retentionDays: 90) == compacted, "重複壓縮結果不變")
+    // 每次新增讀數都會壓縮一次：同一小時陸續超過 30 天，結果仍要是整小時的平均 (0…11 的平均 5.5)，不能偏向後面的讀數
+    var rolling = (0..<12).map { pt(30 * 86400 - Double($0) * 300, Double($0)) }
+    for step in 0...13 { rolling = DeviceHistory.compact(rolling, now: base.addingTimeInterval(Double(step) * 300), retentionDays: 90) }
+    check(rolling.map(\.temperature) == [5.5], "逐步壓縮的平均與一次壓縮相同")
     check(DeviceHistory.startIndex(total: 0, stored: 0, since: now, now: now) == nil, "裝置沒有紀錄")
     check(DeviceHistory.recordIndex(hex("05000000201C0000FD00FFF1FF28")) == 5, "數值不合理仍取得 index")
 
@@ -487,6 +626,19 @@ do {
         check(abs(axis.min - start) < 1e-9 && abs(axis.step - step) < 1e-9, "刻度 \(low)~\(high)")
         check(axis.min <= low + 1e-6 && axis.min + 4 * axis.step >= high - 1e-6, "刻度涵蓋資料 \(low)~\(high)")
     }
+}
+
+// CSV 匯出：系統用民國曆等其他曆法時，日期仍要是西元 (test_mac.sh 會以民國曆再跑一次)
+do {
+    let history = HistoryManager(storageURL: testRoot.appendingPathComponent("csv/history.json"))
+    history.addPoint(temp: 24.5, hum: 50, volt: 3, battery: 90)
+    let file = testRoot.appendingPathComponent("export.csv")
+    try history.exportCSV(to: file)
+    let row = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")[1]
+    let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+    check(row.hasPrefix("\(year)-") && row.hasSuffix(",24.50,50.0,3.000,90"), "CSV 日期為西元：\(row)")
+} catch {
+    check(false, "CSV 匯出失敗：\(error)")
 }
 
 try? FileManager.default.removeItem(at: testRoot)

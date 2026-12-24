@@ -36,6 +36,9 @@ class LowBatteryTests(unittest.TestCase):
         self.assertFalse(should_alert(10, 2.5, 1000.0, 1000.0 + COOLDOWN_SECONDS - 1))
         self.assertTrue(should_alert(10, 2.5, 1000.0, 1000.0 + COOLDOWN_SECONDS))
 
+    def test_clock_moved_back_counts_as_due(self):
+        self.assertTrue(should_alert(10, 2.5, 900_000.0, 1000.0))
+
     def test_no_alert_when_battery_ok(self):
         self.assertFalse(should_alert(80, 3.0, None, 1000.0))
 
@@ -53,6 +56,11 @@ class HumidityMonitorTests(unittest.TestCase):
         self.assertIsNone(m.check(75, 70, 30, HUMIDITY_REPEAT_SECONDS - 1))
         self.assertEqual(m.check(75, 70, 30, HUMIDITY_REPEAT_SECONDS), "high")
 
+    def test_clock_moved_back_counts_as_due(self):
+        monitor = HumidityMonitor()
+        monitor.check(75, 70, 30, 900_000.0)
+        self.assertEqual(monitor.check(75, 70, 30, 1000.0), "high")
+
     def test_low_and_switching_direction(self):
         m = HumidityMonitor()
         self.assertEqual(m.check(25, 70, 30, 0), "low")
@@ -65,6 +73,12 @@ class HumidityMonitorTests(unittest.TestCase):
         self.assertIsNone(m.check(75, 70, 30, 2))   # 不重複通知
         self.assertIsNone(m.check(60, 70, 30, 3))   # 回到安全範圍，重新武裝
         self.assertEqual(m.check(75, 70, 30, 4), "high")
+
+    def test_narrow_range_still_rearms(self):
+        m = HumidityMonitor()
+        self.assertEqual(m.check(55, 50, 47, 0), "high")
+        self.assertIsNone(m.check(48, 50, 47, 10))
+        self.assertEqual(m.check(55, 50, 47, 20), "high")
 
     def test_valid_thresholds(self):
         self.assertTrue(valid_thresholds(70, 30))
@@ -86,6 +100,11 @@ class PerDeviceLowBatteryTests(unittest.TestCase):
 
     def test_ok_but_not_recovered_keeps_cooldown(self):
         self.assertEqual(next_low_battery_state(1000.0, 25, 2.8, 1500.0), (False, 1000.0))
+
+    def test_voltage_near_threshold_keeps_cooldown(self):
+        # 2.60V 換算約 55%：電壓在門檻附近跳動時，不能把 24 小時冷卻清掉
+        self.assertEqual(next_low_battery_state(1000.0, 56, 2.61, 1500.0), (False, 1000.0))
+        self.assertEqual(next_low_battery_state(1000.0, 67, 2.71, 1500.0), (False, None))
 
 
 class PerDeviceHumidityTests(unittest.TestCase):

@@ -27,8 +27,10 @@ class DictStore:
 class RetentionRaceTests(unittest.TestCase):
     def setUp(self):
         C = status_bar.StatusBarController
+        self.store = DictStore()
         self.ctl = types.SimpleNamespace(
             _retention_generation=0, _gap_generation={},
+            _backfill=status_bar.device_history.BackfillProgress(self.store),
             device_store=mock.Mock(get=lambda _id: object()),
             bluetooth_manager=mock.Mock(),
         )
@@ -36,7 +38,6 @@ class RetentionRaceTests(unittest.TestCase):
         self.extend = lambda: C.history_retention_extended(self.ctl)
         self.receive = lambda: C.did_receive_hourly_history(
             self.ctl, DEVICE, [], 0, mock.Mock(voltage=3.0, battery_percent=90), 1000.0)
-        self.store = DictStore()
         history = mock.Mock(points=[])
         for p in (mock.patch.object(status_bar, "settings", self.store),
                   mock.patch.object(status_bar.HistoryManager, "for_device", return_value=history)):

@@ -3,15 +3,15 @@ import AppKit
 enum DisplayStyle: Int {
     case statsBadge = 0 // 雙行微型膠囊風格 (TMP / HUM 雙行對齊)
     case stacked = 1    // 純數字雙行堆疊 (26.1° / 63%)
-    case horizontal = 2 // 橫向完整 (🌡️ 26.1°C  💧 65%)
-    case tempOnly = 3   // 僅溫度 (🌡️ 26.1°C)
+    case horizontal = 2 // 橫向完整 (溫度計圖示 26.1°C  65%)
+    case tempOnly = 3   // 僅溫度 (溫度計圖示 26.1°C)
     case compact = 4    // 緊湊單行 (26.1° 65%)
 }
 
 /// 狀態列圖示繪製：數值為 nil (主裝置連不到) 時顯示 --
 enum StatusItemRenderer {
     /// 套用到狀態列按鈕
-    static func apply(style: DisplayStyle, temp: Double?, hum: Double?, to button: NSStatusBarButton) {
+    static func apply(style: DisplayStyle, temp: Double?, hum: Double?, offline: String = "連不到溫濕度計", to button: NSStatusBarButton) {
         let t = DisplayRules.formatTemp(temp)
         let h = DisplayRules.formatHum(hum)
         switch style {
@@ -24,25 +24,32 @@ enum StatusItemRenderer {
             button.image = makeStackedImage(temp: "\(t)°", hum: "\(h)%")
             button.imagePosition = .imageOnly
         case .horizontal:
-            showText("🌡️ \(t)°C  💧 \(h)%", on: button)
+            showText("\(t)°C  \(h)%", symbol: thermometer, on: button)
         case .tempOnly:
-            showText("🌡️ \(t)°C", on: button)
+            showText("\(t)°C", symbol: thermometer, on: button)
         case .compact:
             showText("\(t)° \(h)%", on: button)
         }
+        // 圖片樣式沒有文字，VoiceOver 需要名稱；一律唸同一句，不隨樣式改變
+        button.setAccessibilityLabel(temp == nil ? offline : "溫度 \(t) 度，濕度 \(h)%")
     }
 
-    /// 純文字顯示：一併把 imagePosition 改回來 (雙行樣式設成 imageOnly 後文字會被藏起來)
-    static func showText(_ text: String, on button: NSStatusBarButton) {
-        button.image = nil
-        button.imagePosition = .noImage
+    static let thermometer = "thermometer"
+
+    /// 文字 (可帶一個 SF Symbol)：一併把 imagePosition 改回來 (雙行樣式設成 imageOnly 後文字會被藏起來)
+    static func showText(_ text: String, symbol: String? = nil, on button: NSStatusBarButton) {
+        button.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        button.imagePosition = button.image == nil ? .noImage : .imageLeading
         button.title = text
+        button.setAccessibilityLabel(text)
     }
 
     /// 產生 [TMP] / [HUM] 雙行微型膠囊影像 (上下完全貼滿 24pt 版)
     static func makeStatsBadgeImage(temp topVal: String, hum bottomVal: String) -> NSImage {
-        let isDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        let textColor = isDark ? NSColor.white : NSColor(white: 0.1, alpha: 1.0)
+        // 畫的當下才依狀態列決定深淺：淺色模式配深色桌布時，狀態列是深的，不能看 App 的外觀
+        let textColor = NSColor(name: nil) {
+            $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .white : NSColor(white: 0.1, alpha: 1.0)
+        }
 
         // 徹底吃滿 Mac 狀態列 24pt 高度：數字 11.2pt 粗黑體、膠囊字 8.2pt 超粗黑體
         let badgeAttrs: [NSAttributedString.Key: Any] = [
@@ -63,8 +70,8 @@ enum StatusItemRenderer {
         let image = NSImage(size: NSSize(width: totalWidth, height: 24.0), flipped: false) { _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
             let rows: [(String, String, CGFloat, CGColor)] = [
-                ("TMP", topVal, 12.5, CGColor(red: 0.92, green: 0.35, blue: 0.10, alpha: 1.0)),   // 熱能暖橙 #EA580C
-                ("HUM", bottomVal, 1.0, CGColor(red: 0.05, green: 0.55, blue: 0.88, alpha: 1.0))  // 濕度湛藍 #0284C7
+                ("TMP", topVal, 12.5, CGColor(red: 0.71, green: 0.28, blue: 0.06, alpha: 1.0)),  // 磚橙，白字對比 5.4:1
+                ("HUM", bottomVal, 1.0, CGColor(red: 0.17, green: 0.42, blue: 0.61, alpha: 1.0))   // 灰藍，白字對比 5.7:1
             ]
             for (label, value, y, color) in rows {
                 let rect = CGRect(x: 1.0, y: y, width: badgeWidth, height: badgeHeight)
