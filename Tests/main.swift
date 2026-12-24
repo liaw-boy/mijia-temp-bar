@@ -159,6 +159,17 @@ do {
     h.addPoint(temp: 20, hum: 50, volt: 3, battery: 100)
     check(HistoryManager.forDevice(B, in: dir).points.isEmpty, "每台獨立")
     check(h.todayTemperatureRange()?.min == 20, "今日範圍")
+    // 寫檔在背景進行、一分鐘最多一次；結束程式前補寫，整批寫回則當場寫完
+    let file = dir.appendingPathComponent("\(DeviceList.fileID(A)).json")
+    func saved() -> [Double] { HistoryManager(storageURL: file).points.map(\.temperature) }
+    for t in [21.0, 22, 23] { h.addPoint(temp: t, hum: 50, volt: 3, battery: 100) }
+    Thread.sleep(forTimeInterval: 0.3)
+    check(saved() == [20], "短時間內的多筆讀數不會每筆都重寫整個檔案")
+    HistoryManager.flush()
+    check(saved() == [20, 21, 22, 23], "結束前補寫所有讀數")
+    h.addPoint(temp: 24, hum: 50, volt: 3, battery: 100)
+    h.replaceAll(h.points)
+    check(saved() == [20, 21, 22, 23, 24], "整批寫回後檔案立刻是新的")
     let broken = dir.appendingPathComponent("broken.json")
     try! Data("{bad".utf8).write(to: broken)
     check(HistoryManager(storageURL: broken).points.isEmpty, "損毀檔讀為空")
