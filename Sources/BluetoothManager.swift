@@ -84,7 +84,7 @@ final class BluetoothManager: NSObject {
     private var scanReasons = Set<ScanReason>()
     private var isScanning = false
     var isPoweredOn: Bool { centralManager.state == .poweredOn }
-    private var schedulerTimer: Timer?
+    private(set) var schedulerTimer: Timer?
     private var lastTick = Date.distantPast
     var clock: () -> Date = Date.init  // 測試用：模擬系統時間被調整
     private var discovery: Discovery?
@@ -433,9 +433,11 @@ final class BluetoothManager: NSObject {
         }
         s.lastEmit = now
         s.staleReported = false
-        if now >= s.restUntil { s.restUntil = now.addingTimeInterval(Backoff.broadcastRest(interval: refreshInterval)) }
+        let startsRest = now >= s.restUntil
+        if startsRest { s.restUntil = now.addingTimeInterval(Backoff.broadcastRest(interval: refreshInterval)) }
         broadcasts[id] = s
         updateScanning()  // 都收到了就休息
+        if startsRest && attempt == nil { scheduleTick(after: 0) }  // 重排計時器，休息結束時才會準時醒來
         let reading = SensorReading(m, name: devices[id]?.name ?? id, rssi: DeviceDiscovery.validRSSI(rssi), isBroadcast: true)
         delegate?.didUpdateReading(reading, deviceID: id)
     }

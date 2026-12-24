@@ -113,6 +113,15 @@ for (interval, minSamples, maxScan) in [(10.0, 250, 3600), (30, 95, 1100), (60, 
     if CommandLine.arguments.contains("-v") { print("間隔 \(Int(interval)) 秒：記 \(samples) 筆，掃描 \(scanned) 秒") }
 }
 
+// 上面每秒強制檢查一次；實際靠計時器醒來，休息結束時就要醒，不能等到下一次例行檢查
+let wake = Rig([broadcast])
+wake.manager.setRefreshInterval(30)
+wake.spin()
+wake.advertise()
+wake.spin()
+let wakeIn = wake.manager.schedulerTimer?.fireDate.timeIntervalSinceNow ?? .infinity
+check(!wake.central.isScanning && wakeIn <= 30, "休息 30 秒後醒來再掃描：\(Int(wakeIn)) 秒後")
+
 // 廣播休息時，搜尋新裝置照樣掃描；喚醒後立刻找；不在附近的裝置不會讓掃描一直開著
 let rest = Rig([broadcast])
 let restStart = Date()
