@@ -223,5 +223,18 @@ check(NotificationManager.shared.humidityHigh == highBefore && dashboard.humidit
 check(dashboard.selectedDeviceID == b.id && !dashboard.exportButton.isEnabled && dashboard.refreshButton.toolTip != nil,
       "沒有紀錄時不能匯出；不能手動更新時說明原因")
 
+// 面板關著時新讀數不更新畫面，打開時要是最新的 (包含設定頁每台裝置的說明)
+dashboard.isShown = { false }
+coordinator.states[a.id] = reading(11, 41)
+coordinator.states[b.id] = reading(12, 42)
+let hiddenText = dashboard.tempValueLabel.stringValue
+dashboard.deviceStateChanged(a.id)
+dashboard.deviceStateChanged(b.id)
+check(dashboard.tempValueLabel.stringValue == hiddenText, "面板關著時不更新畫面")
+dashboard.prepareToShow()
+check(dashboard.selectedDeviceID == coordinator.primaryID && dashboard.tempValueLabel.stringValue.hasPrefix("11.0"), "打開時是主裝置的最新讀數")
+check(dashboard.deviceRowCaptions[a.id]!.stringValue.contains("41%") && dashboard.deviceRowCaptions[b.id]!.stringValue.contains("42%"), "打開時裝置列也是最新的")
+dashboard.isShown = { true }
+
 print("介面狀態測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

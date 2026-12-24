@@ -49,6 +49,7 @@ final class DashboardWindowController: NSWindowController {
     var wifiCheckbox: NSSwitch!
     var wifiSSIDTextField: NSTextField!
     var wifiBindGatewayCheckbox: NSSwitch!
+    var isShown: () -> Bool = { true }
     var wifiGatewayInfoLabel: NSTextField!
     var wifiHintLabel: NSTextField!
     var updateStatusLabel: NSTextField!
@@ -401,8 +402,15 @@ final class DashboardWindowController: NSWindowController {
         applySelectedState()
     }
 
-    /// 某台裝置有新讀數或狀態 (由 StatusBarController 呼叫)
+    /// 面板打開前補上關著時略過的更新，並選回主裝置
+    func prepareToShow() {
+        popUpDeviceIDs.forEach(refreshDeviceCaption)
+        selectDevice(coordinator?.primaryID)
+    }
+
+    /// 某台裝置有新讀數或狀態 (由 StatusBarController 呼叫)；面板關著時不做事，打開時由 prepareToShow 補上
     func deviceStateChanged(_ id: String) {
+        guard isShown() else { return }
         refreshDeviceCaption(id)  // 設定頁的裝置列顯示每台的讀數與狀態
         guard id == selectedDeviceID else { return }
         let values: [NSTextField] = [tempValueLabel, humValueLabel, batValueLabel]

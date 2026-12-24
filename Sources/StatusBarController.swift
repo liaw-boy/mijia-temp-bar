@@ -113,6 +113,7 @@ final class StatusBarController: NSObject {
         let dashboard = DashboardWindowController.shared
         dashboardController = dashboard
         dashboard.coordinator = self
+        dashboard.isShown = { [weak self] in self?.popover.isShown == true }
         dashboard.onRefreshRequested = { [weak self] id in self?.refresh(id) }
         dashboard.onIntervalChanged = { [weak self] sec in
             self?.bluetoothManager.setRefreshInterval(sec)
@@ -165,7 +166,7 @@ final class StatusBarController: NSObject {
             return
         }
         guard let button = statusItem.button else { return }
-        dashboardController?.selectDevice(deviceStore.primaryID)  // 每次打開都選回主裝置
+        dashboardController?.prepareToShow()  // 每次打開都選回主裝置
         dashboardController?.updatePresenceStatus()
         dashboardController?.switchTab(tab)
         NSApp.activate(ignoringOtherApps: true)
