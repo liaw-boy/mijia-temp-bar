@@ -119,6 +119,65 @@ do {
     check(result == false && g.homeGatewayMAC == "02:00:00:00:00:01", "沒有記下位置時要回報失敗")
 }
 
+// 讀路由器的期間又按一次、或按了清除：第一次按的一定要有回報，清除後不能再寫回去
+do {
+    let (g, _) = suspended(["GeofenceEnabled": true, "HomeGatewayMAC": "02:00:00:00:00:01"])
+    g.locationManager(CLLocationManager(), didUpdateLocations: [homeLocation])
+    settle(g)
+    let gate = DispatchSemaphore(value: 0)
+    g.readGateway = { gate.wait(); return NetworkSignature(gatewayIP: "192.0.2.1", gatewayMAC: "02:00:00:00:00:02") }
+    var first: [Bool] = [], second: [Bool] = []
+    g.recordCurrentAsHome { ok, _ in first.append(ok) }
+    g.recordCurrentAsHome { ok, _ in second.append(ok) }
+    gate.signal(); gate.signal()
+    settle(g)
+    check(first == [true] && second.isEmpty, "連按兩次由第一次回報：\(first) \(second)")
+
+    g.recordCurrentAsHome { ok, _ in first.append(ok) }
+    check(g.isReadingGateway, "還在讀路由器")
+    g.clearHomeLocation()
+    check(first == [true, false], "清除時要回報剛才的設定已取消：\(first)")
+    gate.signal(); gate.signal()
+    settle(g)
+    check(!g.hasHomeLocation && !g.isEnabled && first == [true, false], "清除後不會又寫回居家位置")
+}
+do {  // 還在等座標時按清除，也要取消
+    UserDefaults.standard.values = [:]
+    let g = LocationGatekeeper()
+    g.readGateway = { NetworkSignature(gatewayIP: "192.0.2.1", gatewayMAC: "02:00:00:00:00:02") }
+    var cancelled: [Bool] = [], again: [Bool] = []
+    g.recordCurrentAsHome { ok, _ in cancelled.append(ok) }
+    g.clearHomeLocation()
+    check(cancelled == [false] && !g.hasHomeLocation, "等座標時清除要回報取消")
+    g.recordCurrentAsHome { ok, _ in again.append(ok) }
+    g.checkCurrentStatus(readingGateway: true)  // 例如網路剛好變了
+    settle(g)
+    check(again.isEmpty && !g.hasHomeLocation, "座標還沒等到，先不記")
+    wait("再按一次會完成") { !again.isEmpty }
+    check(again == [true] && cancelled == [false] && g.homeGatewayMAC != nil, "清除後再按一次照常完成")
+}
+
+// 只允許指定 Wi-Fi、讀不到名稱、又是新的路由器：說明仍然暫停與要怎麼做，也不自動認領
+do {
+    let wifi: [String: Any] = ["WiFiOnlyEnabled": true, "TargetWiFiSSID": "Example-A", "HomeGatewayMAC": "02:00:00:00:00:01"]
+    let (g, b) = suspended(wifi)
+    var message = ""
+    for location in [nil, homeLocation] {
+        if let location = location { g.locationManager(CLLocationManager(), didUpdateLocations: [location]) }
+        settle(g)
+        message = ""
+        g.recordCurrentAsHome { ok, text in message = ok ? text : "" }
+        wait("回報結果") { !message.isEmpty }
+        check(b.isSuspended && message.contains("仍暫停讀取") && message.contains("重新設定"), "說明指定 Wi-Fi 要重新設定：\(message)")
+    }
+    g.setTargetWiFi(ssid: "Example-A")  // 照說明做就會恢復，之後也不再提示
+    settle(g)
+    message = ""
+    g.recordCurrentAsHome { _, text in message = text }
+    wait("回報結果") { !message.isEmpty }
+    check(!b.isSuspended && !message.contains("暫停"), "重新設定後恢復，不再提示：\(message)")
+}
+
 // 離家的原因會寫進狀態檔與日誌：不能有距離；設定頁仍有
 do {
     let (g, b) = suspended(["GeofenceEnabled": true, "HomeGatewayMAC": "02:00:00:00:00:01"])

@@ -49,6 +49,8 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
     // 等路由器讀到後才能完成的設定
     private var pendingWiFiBind: String?
     private var pendingHome: ((Bool, String) -> Void)?
+    private var homeLocationWait: DispatchWorkItem?  // 還在等座標：這時讀到路由器也先不記
+    private var isHomeReady: Bool { pendingHome != nil && homeLocationWait == nil }
 
     var isWiFiOnlyEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: wifiOnlyEnabledKey) }
@@ -212,14 +214,17 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
 
     /// 設定目前所在位置與目前網路閘道為「居家位置」
     func recordCurrentAsHome(completion: @escaping (Bool, String) -> Void) {
+        guard pendingHome == nil else { return }  // 上一次按的還沒完成，由那一次回報
+        pendingHome = completion
         requestAuthorizationIfNeeded()
-        let start = { [weak self] in
-            self?.pendingHome = completion
-            self?.checkCurrentStatus(readingGateway: true)
-        }
-        guard locationManager.location ?? lastKnownLocation == nil else { return start() }
+        guard locationManager.location ?? lastKnownLocation == nil else { return checkCurrentStatus(readingGateway: true) }
         // 若此時尚未獲得 GPS 座標，嘗試單次要求定位更新
         locationManager.startUpdatingLocation()
+        let start = DispatchWorkItem { [weak self] in
+            self?.homeLocationWait = nil
+            self?.checkCurrentStatus(readingGateway: true)
+        }
+        homeLocationWait = start
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: start)
     }
 
@@ -235,11 +240,17 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
             saveHomeCoordinate(loc.coordinate)
             lastKnownDistance = 0.0
             isEnabled = true
-            return (true, String(format: "已鎖定居家經緯度 (%.4f, %.4f)，半徑 %.0fm", loc.coordinate.latitude, loc.coordinate.longitude, geofenceRadius))
+            return (true, String(format: "已鎖定居家經緯度 (%.4f, %.4f)，半徑 %.0fm", loc.coordinate.latitude, loc.coordinate.longitude, geofenceRadius) + wifiRuleHint)
         }
         guard gateway.gatewayMAC != nil else { return (false, "尚未取得定位座標，請確保已開啟 Mac 定位服務並稍後再試。") }
         isEnabled = true
-        return (true, "已綁定目前居家網路閘道 (未取得經緯度，以網路作為定位錨點)")
+        return (true, "已綁定目前居家網路閘道 (未取得經緯度，以網路作為定位錨點)" + wifiRuleHint)
+    }
+
+    /// 居家位置記好了，但指定 Wi-Fi 優先，而且無法確定這台路由器就是它的：要說明為什麼仍然暫停
+    private var wifiRuleHint: String {
+        guard isWiFiOnlyEnabled, matchesGateway, let target = targetWiFiSSID, currentSSID.isEmpty, !isTarget(homeGatewayTarget) else { return "" }
+        return "\n\n目前仍暫停讀取：讀不到 Wi-Fi 名稱，無法確認這台路由器屬於指定的「\(target)」。如果是，請在「Wi-Fi 名稱」按「儲存」重新設定。"
     }
 
     private func saveHomeCoordinate(_ coord: CLLocationCoordinate2D) {
@@ -249,6 +260,10 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
     }
 
     func clearHomeLocation() {
+        let cancelled = pendingHome  // 還在讀路由器的「設為目前位置」不能在清除後又寫回去
+        pendingHome = nil
+        homeLocationWait?.cancel()
+        homeLocationWait = nil
         UserDefaults.standard.removeObject(forKey: homeLatKey)
         UserDefaults.standard.removeObject(forKey: homeLonKey)
         UserDefaults.standard.removeObject(forKey: homeGatewayMACKey)
@@ -260,6 +275,7 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
         bluetoothManager?.resume()
         mijiaLog("[Location] 已清除居家位置設定")
         checkCurrentStatus()  // 可能仍限定指定 Wi-Fi
+        cancelled?(false, "已清除居家位置，剛才的設定已取消。")
     }
 
     // MARK: - 網路狀態監控 (NWPathMonitor)
@@ -349,7 +365,7 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
 
     private func check(readingGateway: Bool = false) {
         macRetryTimer?.invalidate()
-        if !readingGateway, pendingWiFiBind == nil, pendingHome == nil, evaluate(nil) {
+        if !readingGateway, pendingWiFiBind == nil, !isHomeReady, evaluate(nil) {
             delegate?.locationGatekeeperDidCheck()
             return
         }
@@ -366,8 +382,8 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
         guard !isReadOutdated else { return check(readingGateway: true) }
         gateway = result
         bindTargetWiFi(result)
-        let home = pendingHome
-        pendingHome = nil
+        let home = isHomeReady ? pendingHome : nil
+        if home != nil { pendingHome = nil }
         let saved = home == nil ? nil : saveHome(result)
         _ = evaluate(result)
         scheduleMACRetry(result)
