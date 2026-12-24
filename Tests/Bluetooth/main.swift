@@ -12,7 +12,8 @@ final class Recorder: BluetoothManagerDelegate {
     var status: [String: String] = [:]
     var reachable: [String: Bool] = [:]
     var readings: [SensorReading] = []
-    func didUpdateAdapterStatus(_ status: String, available: Bool) {}
+    var adapter = ""
+    func didUpdateAdapterStatus(_ status: String, available: Bool) { adapter = status }
     func didUpdateDeviceStatus(_ s: String, deviceID: String, reachable r: Bool?) {
         status[deviceID] = s
         if let r = r { reachable[deviceID] = r }
@@ -38,9 +39,16 @@ struct Rig {
         manager.delegate = recorder
         central.known = [peripheral]
         manager.setDevices(devices, order: devices.map(\.id))
-        spin()
+        settle()
     }
-    func spin(_ seconds: TimeInterval = 0.15) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+    /// 等到馬上要做的排程檢查都做完 (下一次檢查在半秒以後)；最多等 5 秒
+    func settle(line: Int = #line) {
+        let deadline = Date().addingTimeInterval(5)
+        while (manager.schedulerTimer?.fireDate.timeIntervalSinceNow ?? -1) < 0.5, Date() < deadline {
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02))
+        }
+        check(Date() < deadline, "排程檢查沒有在時限內做完", line: line)
+    }
     func power(_ state: CBManagerState) {
         central.state = state
         manager.centralManagerDidUpdateState(central)
@@ -55,8 +63,8 @@ struct Rig {
         manager.peripheral(peripheral, didDiscoverCharacteristicsFor: peripheral.services![0], error: nil)
         manager.peripheral(peripheral, didUpdateValueFor: char, error: nil)
     }
-    func advertise() {
-        let p = CBPeripheral(UUID(uuidString: broadcastID)!)
+    func advertise(_ id: String = broadcastID) {
+        let p = CBPeripheral(UUID(uuidString: id)!)
         // BTHome v2：溫度 25.0°C、濕度 50%、電量 80%
         let data = Data([0x40, 0x01, 80, 0x02, 0xC4, 0x09, 0x03, 0x88, 0x13])
         manager.centralManager(central, didDiscover: p,
@@ -89,8 +97,9 @@ clock.advertise()
 check(clock.recorder.readings.count == 2, "調時間前各有一筆讀數")
 clock.manager.clock = { Date().addingTimeInterval(-86400) }
 clock.manager.setDevices([stock, broadcast], order: [stockID])  // 觸發一次排程檢查
-clock.spin()
+clock.settle()
 check(clock.central.connects.count == 2, "時間往回調後立刻重新連線")
+clock.manager.broadcastClock = { Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime + 11) }
 clock.advertise()
 check(clock.recorder.readings.count == 3, "時間往回調後仍接受廣播")
 
@@ -98,10 +107,10 @@ check(clock.recorder.readings.count == 3, "時間往回調後仍接受廣播")
 for (interval, minSamples, maxScan) in [(10.0, 250, 3600), (30, 95, 1100), (60, 53, 500), (90, 37, 600), (300, 11, 500)] {
     let r = Rig([broadcast])
     r.manager.setRefreshInterval(interval)
-    let start = Date()
+    let start = r.manager.broadcastClock()
     var samples = 0, lastSample = -Double.infinity, scanned = 0
     for t in 0..<3600 {
-        r.manager.clock = { start.addingTimeInterval(Double(t)) }
+        r.manager.broadcastClock = { start.addingTimeInterval(Double(t)) }
         r.manager.setDevices([broadcast], order: [])  // 觸發掃描判斷 (平常由計時器觸發)
         guard r.central.isScanning else { continue }
         scanned += 1
@@ -116,17 +125,17 @@ for (interval, minSamples, maxScan) in [(10.0, 250, 3600), (30, 95, 1100), (60, 
 // 上面每秒強制檢查一次；實際靠計時器醒來，休息結束時就要醒，不能等到下一次例行檢查
 let wake = Rig([broadcast])
 wake.manager.setRefreshInterval(30)
-wake.spin()
+wake.settle()
 wake.advertise()
-wake.spin()
+wake.settle()
 let wakeIn = wake.manager.schedulerTimer?.fireDate.timeIntervalSinceNow ?? .infinity
 check(!wake.central.isScanning && wakeIn <= 30, "休息 30 秒後醒來再掃描：\(Int(wakeIn)) 秒後")
 
 // 廣播休息時，搜尋新裝置照樣掃描；喚醒後立刻找；不在附近的裝置不會讓掃描一直開著
 let rest = Rig([broadcast])
-let restStart = Date()
+let restStart = rest.manager.broadcastClock()
 var elapsed = 0.0
-rest.manager.clock = { restStart.addingTimeInterval(elapsed) }
+rest.manager.broadcastClock = { restStart.addingTimeInterval(elapsed) }
 rest.advertise()
 check(!rest.central.isScanning, "收到廣播後掃描休息")
 rest.manager.startDiscovery(onUpdate: { _, _ in }, onFinish: { _ in })
@@ -142,6 +151,72 @@ for t in 0..<7200 {
     if t >= 3600, rest.central.isScanning { searching += 1 }
 }
 check(searching > 600 && searching <= 720, "不在附近時每 5 分鐘找 1 分鐘：\(searching) 秒")
+
+// 系統時間往前跳一天：剛收到的廣播裝置不能變成「未收到廣播」
+let forward = Rig([broadcast])
+forward.advertise()
+forward.manager.clock = { Date().addingTimeInterval(86400) }
+forward.manager.setDevices([broadcast], order: [])
+forward.settle()
+check(forward.recorder.status[broadcastID] == nil, "時間往前跳不誤判收不到廣播")
+
+// 藍牙關了一陣子再打開、按「全部更新」：立刻掃描，不等下一輪；離家停機時不掃描
+for (name, act) in [("藍牙重新開啟", { (r: Rig) in r.power(.poweredOff); r.power(.poweredOn) }), ("全部更新", { $0.manager.refresh() })] {
+    let r = Rig([broadcast])
+    r.manager.setRefreshInterval(300)
+    let start = r.manager.broadcastClock()
+    r.manager.broadcastClock = { start.addingTimeInterval(700) }  // 超過 10 分鐘沒收到，正在休息
+    r.manager.setDevices([broadcast], order: [])
+    check(!r.central.isScanning, "\(name)前沒有在掃描")
+    act(r)
+    check(r.central.isScanning, "\(name)後立刻掃描")
+    r.manager.suspend()
+    act(r)
+    check(!r.central.isScanning, "離家停機時\(name)不掃描")
+}
+
+// 連線原廠裝置的期間，廣播裝置的掃描休息照樣準時結束 (不能等連線結束)
+let busy = Rig([stock, broadcast])
+busy.manager.setRefreshInterval(30)
+busy.settle()
+busy.advertise()
+busy.settle()
+let busyWake = busy.manager.schedulerTimer?.fireDate.timeIntervalSinceNow ?? .infinity
+check(busy.peripheral.state == .connecting && !busy.central.isScanning && busyWake > 0 && busyWake <= 30, "連線中也會在休息結束時醒來：\(busyWake) 秒後")
+
+// 多台廣播裝置：全部收到才休息；只有沒出現的那台變成收不到
+let secondID = "00000000-0000-0000-0000-0000000000C3"
+let second = DeviceRecord(id: secondID, name: "測試客廳", kind: .broadcast)
+let several = Rig([broadcast, second])
+let severalStart = several.manager.broadcastClock()
+var severalElapsed = 0.0
+several.manager.broadcastClock = { severalStart.addingTimeInterval(severalElapsed) }
+several.manager.setDevices([broadcast, second], order: [])
+several.advertise()
+check(several.central.isScanning, "還有一台沒收到：繼續掃描")
+several.advertise(secondID)
+check(!several.central.isScanning && several.recorder.readings.count == 2, "兩台都收到才休息")
+severalElapsed = 601
+several.advertise()
+several.manager.setDevices([broadcast, second], order: [])
+several.settle()
+check(several.recorder.reachable == [secondID: false], "只有沒出現的那台變成收不到")
+
+// 搜尋時附近有大量偽造廣播：候選有上限，已加入的裝置仍在
+let flood = Rig([broadcast])
+var found: [DiscoveredDevice] = []
+flood.manager.startDiscovery(duration: 1, onUpdate: { _, _ in }, onFinish: { found = $0 })
+for i in 0..<150 { flood.advertise(String(format: "00000000-0000-0000-0000-%012d", 1000 + i)) }
+flood.advertise()
+let floodEnd = Date().addingTimeInterval(10)
+while found.isEmpty, Date() < floodEnd { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+check(found.count == DeviceDiscovery.maxCandidates + 1 && found.contains { $0.id == broadcastID }, "搜尋候選有上限：\(found.count) 台")
+
+// 仍然暫停但原因變了：狀態列的說明跟著改
+let paused = Rig([stock])
+paused.manager.suspend(reason: "原因一")
+paused.manager.suspend(reason: "原因二")
+check(paused.recorder.adapter.hasPrefix("原因二"), "暫停原因更新：\(paused.recorder.adapter)")
 
 print("藍牙流程測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

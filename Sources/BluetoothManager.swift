@@ -87,6 +87,8 @@ final class BluetoothManager: NSObject {
     private(set) var schedulerTimer: Timer?
     private var lastTick = Date.distantPast
     var clock: () -> Date = Date.init  // 測試用：模擬系統時間被調整
+    /// 廣播只比較經過多久：用開機後的秒數，調整系統時間不會誤判成收不到 (睡眠時不走，喚醒後也不會)
+    var broadcastClock: () -> Date = { Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime) }
     private var discovery: Discovery?
 
     override init() {
@@ -111,7 +113,7 @@ final class BluetoothManager: NSObject {
         manualIDs = manualIDs.filter { devices[$0] != nil }
         runtimes = Dictionary(order.map { ($0, runtimes[$0] ?? Runtime(due: now)) }, uniquingKeysWith: { first, _ in first })
         broadcasts = Dictionary(records.filter { $0.kind == .broadcast }.map {
-            ($0.id, broadcasts[$0.id] ?? BroadcastState(lastSeen: now))  // 新加入的廣播裝置給緩衝時間
+            ($0.id, broadcasts[$0.id] ?? BroadcastState(lastSeen: broadcastClock()))  // 新加入的廣播裝置給緩衝時間
         }, uniquingKeysWith: { first, _ in first })
         peripherals = peripherals.filter { devices[$0.key.uuidString] != nil || $0.key.uuidString == attempt?.id }
         if let a = attempt, devices[a.id] == nil {
@@ -162,6 +164,7 @@ final class BluetoothManager: NSObject {
             mijiaLog("離家停機中，手動要求只讀取一次 (不解除停機)")
         } else {
             mijiaLog("手動要求立即重新整理 [\(deviceID ?? "全部")]...")
+            if deviceID == nil { listenToBroadcastsNow() }
         }
         scheduleTick(after: 0)
     }
@@ -178,7 +181,13 @@ final class BluetoothManager: NSObject {
 
     /// 離開居家大範圍時全面停止輪詢與廣播掃描 (0 耗電)；使用者主動的搜尋與單次讀取仍可進行
     func suspend(reason: String = "已離開居家大範圍") {
-        guard !isSuspended else { return }
+        guard !isSuspended else {
+            if reason != suspendReason {  // 仍然暫停，但原因變了：狀態跟著改
+                suspendReason = reason
+                delegate?.didUpdateAdapterStatus("\(reason) · 暫停讀取", available: false)
+            }
+            return
+        }
         isSuspended = true
         suspendReason = reason
         if let a = attempt {
@@ -259,7 +268,7 @@ final class BluetoothManager: NSObject {
         schedulerTimer = t
     }
 
-    /// 系統時間往回調時，排程與廣播的「上次時間」都落在未來，會停到時鐘追上為止：全部重新起算
+    /// 系統時間往回調時，排程的「上次時間」落在未來，會停到時鐘追上為止：全部重新起算
     private func resetTimesIfClockWentBack() {
         let now = clock()
         if Backoff.clockWentBack(from: lastTick, to: now) {
@@ -268,7 +277,6 @@ final class BluetoothManager: NSObject {
                 runtimes[id]?.due = now
                 runtimes[id]?.lastSuccess = nil
             }
-            for id in broadcasts.keys { broadcasts[id] = BroadcastState(lastSeen: now) }
             lastHistoryAttempt.removeAll()
         }
         lastTick = now
@@ -307,6 +315,7 @@ final class BluetoothManager: NSObject {
         }
         RunLoop.main.add(timer, forMode: .common)
         attempt = Attempt(id: id, token: token, phase: .locating, timer: timer)
+        scheduleTick(after: Backoff.maxWait)  // 連線與讀歷史期間，廣播的掃描休息照樣準時結束
         oneShotIDs.remove(id)
         manualIDs.remove(id)
         delegate?.didUpdateDeviceStatus("更新數據連線中...", deviceID: id, reachable: nil)
@@ -389,15 +398,15 @@ final class BluetoothManager: NSObject {
     /// 任何一台需要就掃描；全部都收到後休息，不讓藍牙一直開著
     private func broadcastScan() -> (scan: Bool, wait: TimeInterval) {
         guard !isSuspended else { return (false, Backoff.maxWait) }
-        let now = clock()
+        let now = broadcastClock()
         let plans = broadcasts.values.map { Backoff.broadcastScan(lastSeen: $0.lastSeen, restUntil: $0.restUntil, interval: refreshInterval, now: now) }
         return (plans.contains { $0.scan }, plans.map(\.wait).min() ?? Backoff.maxWait)
     }
 
-    /// 喚醒、換地方、回到家：不等休息結束，立刻找廣播裝置
+    /// 喚醒、換地方、回到家、藍牙重新開啟、全部更新：不等休息結束，立刻找廣播裝置
     private func listenToBroadcastsNow() {
         for id in broadcasts.keys {
-            broadcasts[id]?.lastSeen = clock()
+            broadcasts[id]?.lastSeen = broadcastClock()
             broadcasts[id]?.restUntil = .distantPast
         }
         updateScanning()
@@ -425,7 +434,7 @@ final class BluetoothManager: NSObject {
 
     private func handleBroadcast(_ id: String, _ m: Measurement, rssi: Int) {
         guard var s = broadcasts[id], !isSuspended else { return }
-        let now = clock()
+        let now = broadcastClock()
         s.lastSeen = now
         if !s.staleReported && now.timeIntervalSince(s.lastEmit) < broadcastMinInterval {
             broadcasts[id] = s
@@ -437,14 +446,14 @@ final class BluetoothManager: NSObject {
         if startsRest { s.restUntil = now.addingTimeInterval(Backoff.broadcastRest(interval: refreshInterval)) }
         broadcasts[id] = s
         updateScanning()  // 都收到了就休息
-        if startsRest && attempt == nil { scheduleTick(after: 0) }  // 重排計時器，休息結束時才會準時醒來
+        if startsRest { scheduleTick(after: 0) }  // 重排計時器，休息結束時才會準時醒來
         let reading = SensorReading(m, name: devices[id]?.name ?? id, rssi: DeviceDiscovery.validRSSI(rssi), isBroadcast: true)
         delegate?.didUpdateReading(reading, deviceID: id)
     }
 
     private func checkBroadcastStaleness() {
         guard !isSuspended else { return }
-        let now = clock()
+        let now = broadcastClock()
         for (id, s) in broadcasts where !s.staleReported
             && Backoff.isBroadcastStale(lastSeen: s.lastSeen, interval: refreshInterval, now: now) {
             broadcasts[id]?.staleReported = true
@@ -469,6 +478,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
                 delegate?.didUpdateAdapterStatus("藍牙已就緒", available: true)
             }
             retrieveKnownPeripherals()
+            if !isSuspended { listenToBroadcastsNow() }
             updateScanning()
             scheduleTick(after: 0)
             return
@@ -503,7 +513,8 @@ extension BluetoothManager: CBCentralManagerDelegate {
         // 廣播內容來自附近任何裝置，不可信：重複的鍵只取第一筆 (uniqueKeysWithValues 遇到重複會讓程式崩潰)
         let serviceData = Dictionary(raw.map { ($0.key.uuidString.uppercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
 
-        if discovery != nil, let c = DeviceDiscovery.candidate(id: id, name: name, rssi: RSSI.intValue, serviceData: serviceData) {
+        if let d = discovery, let c = DeviceDiscovery.candidate(id: id, name: name, rssi: RSSI.intValue, serviceData: serviceData),
+           d.found[c.id] != nil || devices[c.id] != nil || d.found.count < DeviceDiscovery.maxCandidates {
             let merged = DeviceDiscovery.merge(discovery?.found[c.id], c)  // 先算好再寫入 (同一行讀寫會違反獨佔存取)
             discovery?.found[c.id] = merged
             if c.kind == .stock { peripherals[peripheral.identifier] = peripheral }

@@ -4,6 +4,7 @@ from mijia_temp_bar.devices import KIND_BROADCAST, KIND_STOCK
 from mijia_temp_bar.discovery import (
     BTHOME_UUID,
     ENVIRONMENTAL_SENSING_UUID,
+    MAX_CANDIDATES,
     Candidate,
     DiscoverySession,
     broadcast_measurement,
@@ -86,6 +87,21 @@ class NewCandidatesTests(unittest.TestCase):
         snapshot = session.snapshot()
         self.assertEqual(len(snapshot), 1)
         self.assertEqual(snapshot[0].rssi, -60)
+
+    def test_flood_is_capped_but_known_devices_stay(self):
+        session = DiscoverySession({A})
+        for i in range(150):
+            session.observe(make_candidate(f"02:00:00:00:00:{i:02X}", "LYWSD03MMC", -80, {}))
+        session.observe(make_candidate(A, "LYWSD03MMC", -80, {}))
+        session.observe(make_candidate("02:00:00:00:00:00", "LYWSD03MMC", -40, {}))
+        found = {c.id: c for c in session.snapshot()}
+        self.assertEqual(len(found), MAX_CANDIDATES + 1)
+        self.assertIn(A, found)
+        self.assertEqual(found["02:00:00:00:00:00"].rssi, -40)
+
+    def test_long_name_is_shortened_after_classifying(self):
+        c = make_candidate(A, "長" * 200 + "LYWSD03MMC", -50, {})
+        self.assertEqual(len(c.name), 24)
 
 
 class LabelTests(unittest.TestCase):

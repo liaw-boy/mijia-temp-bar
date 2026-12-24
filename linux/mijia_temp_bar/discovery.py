@@ -3,12 +3,14 @@
 from dataclasses import dataclass
 from typing import Collection, Dict, Iterable, List, Mapping, Optional
 
-from .devices import KIND_BROADCAST, KIND_STOCK, KIND_TITLES, normalize_id
+from .devices import KIND_BROADCAST, KIND_STOCK, KIND_TITLES, MAX_NAME_LENGTH, normalize_id
 from .parsers import MODE_BTHOME, Measurement, parse_bthome, parse_environmental_service_data
 
 # 開源韌體常見 Service Data UUID
 ENVIRONMENTAL_SENSING_UUID = "0000181a-0000-1000-8000-00805f9b34fb"
 BTHOME_UUID = "0000fcd2-0000-1000-8000-00805f9b34fb"
+
+MAX_CANDIDATES = 100  # 附近的廣播可大量偽造：一次搜尋最多列這麼多台
 
 
 def valid_rssi(rssi: Optional[int]) -> Optional[int]:
@@ -40,11 +42,12 @@ def make_candidate(address: str, name: str, rssi: Optional[int],
     """可解析的廣播優先判定為開源廣播型；否則依名稱判定原廠韌體；都不是回傳 None。"""
     rssi = valid_rssi(rssi)
     measurement = broadcast_measurement(service_data)
+    shown = name[:MAX_NAME_LENGTH]
     if measurement is not None:
         generic = "BTHome 溫濕度計" if measurement.mode == MODE_BTHOME else "ATC 溫濕度計"
-        return Candidate(normalize_id(address), name or generic, KIND_BROADCAST, rssi, measurement)
+        return Candidate(normalize_id(address), shown or generic, KIND_BROADCAST, rssi, measurement)
     if is_stock_name(name):
-        return Candidate(normalize_id(address), name, KIND_STOCK, rssi, None)
+        return Candidate(normalize_id(address), shown, KIND_STOCK, rssi, None)
     return None
 
 
@@ -81,12 +84,16 @@ def candidate_label(c: Candidate) -> str:
 class DiscoverySession:
     """一次搜尋期間累積的候選 (只在藍牙執行緒使用)。"""
 
-    def __init__(self) -> None:
+    def __init__(self, known_ids: Collection[str] = ()) -> None:
+        self._known = known_ids  # 已加入的裝置不受數量上限影響
         self._found: Dict[str, Candidate] = {}
         self.cancelled = False
 
     def observe(self, candidate: Optional[Candidate]) -> None:
-        if candidate is not None:
+        if candidate is None:
+            return
+        if (candidate.id in self._found or candidate.id in self._known
+                or len(self._found) < MAX_CANDIDATES):
             self._found[candidate.id] = merge_candidate(self._found.get(candidate.id), candidate)
 
     def snapshot(self) -> List[Candidate]:
