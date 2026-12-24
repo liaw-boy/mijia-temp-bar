@@ -237,7 +237,7 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
             isEnabled = true
             return (true, String(format: "已鎖定居家經緯度 (%.4f, %.4f)，半徑 %.0fm", loc.coordinate.latitude, loc.coordinate.longitude, geofenceRadius))
         }
-        guard homeGatewayMAC != nil else { return (false, "尚未取得定位座標，請確保已開啟 Mac 定位服務並稍後再試。") }
+        guard gateway.gatewayMAC != nil else { return (false, "尚未取得定位座標，請確保已開啟 Mac 定位服務並稍後再試。") }
         isEnabled = true
         return (true, "已綁定目前居家網路閘道 (未取得經緯度，以網路作為定位錨點)")
     }

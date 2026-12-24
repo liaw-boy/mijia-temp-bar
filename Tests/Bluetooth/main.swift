@@ -184,6 +184,17 @@ busy.settle()
 let busyWake = busy.manager.schedulerTimer?.fireDate.timeIntervalSinceNow ?? .infinity
 check(busy.peripheral.state == .connecting && !busy.central.isScanning && busyWake > 0 && busyWake <= 30, "連線中也會在休息結束時醒來：\(busyWake) 秒後")
 
+// 反過來：廣播先在休息，之後才開始連線
+let later = Rig([broadcast])
+later.manager.setRefreshInterval(30)
+later.settle()
+later.advertise()
+later.settle()
+later.manager.setDevices([stock, broadcast], order: [stockID])
+later.settle()
+let laterWake = later.manager.schedulerTimer?.fireDate.timeIntervalSinceNow ?? .infinity
+check(later.peripheral.state == .connecting && !later.central.isScanning && laterWake > 0 && laterWake <= 30, "休息中開始連線也會準時醒來：\(laterWake) 秒後")
+
 // 多台廣播裝置：全部收到才休息；只有沒出現的那台變成收不到
 let secondID = "00000000-0000-0000-0000-0000000000C3"
 let second = DeviceRecord(id: secondID, name: "測試客廳", kind: .broadcast)

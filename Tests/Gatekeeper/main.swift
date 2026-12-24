@@ -108,6 +108,17 @@ do {
     check(g.homeGatewayMAC == "02:00:00:00:00:02", "記下新的路由器")
 }
 
+// 沒有位置也查不到這次的路由器：什麼都沒記下，不能因為以前記過就說已綁定
+do {
+    let (g, _) = suspended(["GeofenceEnabled": true, "HomeGatewayMAC": "02:00:00:00:00:01"])
+    g.macRetryDelay = 0.05
+    g.readGateway = { NetworkSignature(gatewayIP: "192.0.2.1", gatewayMAC: nil) }
+    var result: Bool?
+    g.recordCurrentAsHome { ok, _ in result = ok }
+    wait("回報結果") { result != nil }
+    check(result == false && g.homeGatewayMAC == "02:00:00:00:00:01", "沒有記下位置時要回報失敗")
+}
+
 // 離家的原因會寫進狀態檔與日誌：不能有距離；設定頁仍有
 do {
     let (g, b) = suspended(["GeofenceEnabled": true, "HomeGatewayMAC": "02:00:00:00:00:01"])
