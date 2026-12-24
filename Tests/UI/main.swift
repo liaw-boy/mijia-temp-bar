@@ -276,7 +276,15 @@ check(dashboard.tempValueLabel.stringValue == hiddenText, "面板關著時不更
 dashboard.prepareToShow()
 check(dashboard.selectedDeviceID == coordinator.primaryID && dashboard.tempValueLabel.stringValue.hasPrefix("11.0"), "打開時是主裝置的最新讀數")
 check(dashboard.deviceRowCaptions[a.id]!.stringValue.contains("41%") && dashboard.deviceRowCaptions[b.id]!.stringValue.contains("42%"), "打開時裝置列也是最新的")
+coordinator.globalStatus = "藍牙已關閉"
+dashboard.adapterStatusChanged()
+check(!dashboard.statusDotLabel.stringValue.contains("藍牙已關閉"), "面板關著時藍牙狀態變了也不重畫")
+dashboard.prepareToShow()
+check(dashboard.statusDotLabel.stringValue.contains("藍牙已關閉"), "打開時是目前的藍牙狀態")
 dashboard.isShown = { true }
+coordinator.globalStatus = nil
+dashboard.adapterStatusChanged()
+check(!dashboard.statusDotLabel.stringValue.contains("藍牙已關閉"), "面板開著時藍牙恢復立刻更新")
 
 print("介面狀態測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

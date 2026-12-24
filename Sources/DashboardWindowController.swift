@@ -424,6 +424,11 @@ final class DashboardWindowController: NSWindowController {
         if chartView.latest != latest { Motion.fade(chartView) }
     }
 
+    /// 藍牙開關狀態變了；面板關著時不做事，打開時由 prepareToShow 補上
+    func adapterStatusChanged() {
+        if isShown() { applySelectedState() }
+    }
+
     func applySelectedState() {
         let device = coordinator?.devices.first { $0.id == selectedDeviceID }
         modelBadgeLabel.stringValue = device?.kind == .broadcast ? "開源廣播" : "LYWSD03MMC"
