@@ -25,7 +25,15 @@ func hex(_ s: String) -> Data {
     return data
 }
 
-let A = "88630D87-3210-EEC1-3500-85ECCF03B726"
+let A = "AAAAAAAA-0000-4000-8000-000000000001"
+// 子程序：模擬正常結束程式，看還沒寫的讀數有沒有存進檔案
+if let i = CommandLine.arguments.firstIndex(of: "--exit-save") {
+    let h = HistoryManager.forDevice(A, in: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
+    h.addPoint(temp: 20, hum: 50, volt: 3, battery: 100)
+    h.addPoint(temp: 21, hum: 50, volt: 3, battery: 100)
+    HistoryManager.flush()  // main.swift 的 applicationWillTerminate 只做這件事
+    exit(0)
+}
 let B = "11111111-2222-3333-4444-555555555555"
 
 // MARK: - 解析
@@ -163,13 +171,35 @@ do {
     let file = dir.appendingPathComponent("\(DeviceList.fileID(A)).json")
     func saved() -> [Double] { HistoryManager(storageURL: file).points.map(\.temperature) }
     for t in [21.0, 22, 23] { h.addPoint(temp: t, hum: 50, volt: 3, battery: 100) }
-    Thread.sleep(forTimeInterval: 0.3)
+    HistoryManager.forDevice(B, in: dir).replaceAll([])  // 寫檔依序執行：另一台寫完，前面排的也都寫完了
     check(saved() == [20], "短時間內的多筆讀數不會每筆都重寫整個檔案")
     HistoryManager.flush()
     check(saved() == [20, 21, 22, 23], "結束前補寫所有讀數")
     h.addPoint(temp: 24, hum: 50, volt: 3, battery: 100)
     h.replaceAll(h.points)
     check(saved() == [20, 21, 22, 23, 24], "整批寫回後檔案立刻是新的")
+    let exitDir = testRoot.appendingPathComponent("exit", isDirectory: true)
+    let child = Process()
+    child.executableURL = Bundle.main.executableURL
+    child.arguments = ["--exit-save", exitDir.path]
+    try! child.run()
+    child.waitUntilExit()
+    let exited = HistoryManager(storageURL: exitDir.appendingPathComponent("\(DeviceList.fileID(A)).json"))
+    check(exited.points.map(\.temperature) == [20, 21], "正常結束程式時讀數都存進檔案")
+
+    // 補歷史：寫進檔案才記補到哪裡；寫不進去就先停止補讀，過一陣子再試
+    let store = MemoryStore()
+    var progress = BackfillProgress(store: store)
+    let blockedDir = dir.appendingPathComponent("blocked")
+    try! Data("x".utf8).write(to: blockedDir)  // 同名的檔案擋住資料夾，寫不進去
+    let through = Date(timeIntervalSince1970: 1000)
+    let blocked = HistoryManager.forDevice(A, in: blockedDir)
+    check(!progress.save(h.points, to: blocked, id: A, through: through, uptime: 100), "寫不進去要回報")
+    check(progress.covered(A) == nil && progress.isPaused(A, uptime: 200) && !progress.isPaused(B, uptime: 200), "沒寫進檔案不記補到哪裡，也不馬上重讀")
+    check(!progress.isPaused(A, uptime: 100 + BackfillProgress.retryInterval), "三小時後再試")
+    try! FileManager.default.removeItem(at: blockedDir)
+    check(progress.save(h.points, to: blocked, id: A, through: through, uptime: 300), "恢復後寫得進去")
+    check(progress.covered(A) == through && !progress.isPaused(A, uptime: 301), "寫進檔案後才記補到哪裡")
     let broken = dir.appendingPathComponent("broken.json")
     try! Data("{bad".utf8).write(to: broken)
     check(HistoryManager(storageURL: broken).points.isEmpty, "損毀檔讀為空")
@@ -177,7 +207,9 @@ do {
     check(backups.count == 1, "損毀檔另存")
     let unreadable = dir.appendingPathComponent("unreadable.json")
     try! FileManager.default.createDirectory(at: unreadable, withIntermediateDirectories: true)
-    HistoryManager(storageURL: unreadable).addPoint(temp: 20, hum: 50, volt: 3, battery: 100)
+    let readOnly = HistoryManager(storageURL: unreadable)
+    readOnly.addPoint(temp: 20, hum: 50, volt: 3, battery: 100)
+    check(!readOnly.replaceAll(readOnly.points), "唯讀時整批寫回要回報沒有寫入")
     var isDir: ObjCBool = false
     check(FileManager.default.fileExists(atPath: unreadable.path, isDirectory: &isDir) && isDir.boolValue, "讀不到的歷史檔不會被覆蓋")
 }
@@ -207,6 +239,27 @@ do {
     // 2.60V 換算約 55%：電壓在門檻附近跳動時，不能把 24 小時冷卻清掉
     check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 56, voltage: 2.61, now: t(1500)) == (false, t(1000)), "電壓在門檻附近保留冷卻")
     check(LowBatteryPolicy.next(lastAlert: t(1000), percent: 67, voltage: 2.71, now: t(1500)) == (false, nil), "電壓明顯回升才重置")
+
+    // 電壓損毀 (0V / 65V)：溫濕度照用；真的低電量提醒過後，壞封包不能被當成換了新電池
+    let mac = "a4c138000001", tail = "00eb2d"
+    let low = AdvertisementParser.parseEnvironmental(hex(mac + tail + "32" + "09f6" + "01"))!  // 50% 2.550V
+    check(low.voltage == 2.55 && LowBatteryPolicy.isLow(percent: low.batteryPercent, voltage: low.voltage), "2.55V 是低電量")
+    for volt in ["0000", "ffff"] {
+        let bad = AdvertisementParser.parseEnvironmental(hex(mac + tail + "32" + volt + "01"))!
+        check(bad.temperature == 23.5 && (1.8...3.7).contains(bad.voltage), "電壓不合理仍保留溫濕度：\(bad.voltage)")
+        check(LowBatteryPolicy.next(lastAlert: t(1000), percent: bad.batteryPercent, voltage: bad.voltage, now: t(1500)) == (false, t(1000)), "壞封包不清除冷卻")
+        check(!LowBatteryPolicy.next(lastAlert: nil, percent: bad.batteryPercent, voltage: bad.voltage, now: t(1500)).notify, "壞封包不自己觸發提醒")
+    }
+    let badPVVX = AdvertisementParser.parseEnvironmental(hex("010000" + "38c1a4" + "2909d711" + "ffff" + "57" + "0105"))
+    check(badPVVX?.humidity == 45.67 && badPVVX?.voltage ?? 9 < 3, "pvvx 電壓不合理")
+    check(AdvertisementParser.parseEnvironmental(hex(mac + tail + "64" + "0ce4" + "01"))?.voltage == 3.3, "新電池 3.3V 照實顯示")
+    check(AdvertisementParser.parseBTHome(hex("40" + "0132" + "022909" + "03d711" + "0cffff"))?.voltage == 2.61, "BTHome 也用電量估計")
+
+    // 系統時間往回調：上次時間在未來，當作到期
+    check(LowBatteryPolicy.next(lastAlert: t(900_000), percent: 10, voltage: 2.5, now: t(1000)) == (true, t(1000)), "時間往回調後低電量仍會提醒")
+    var back = HumidityMonitor()
+    _ = back.check(humidity: 75, high: 70, low: 30, now: t(900_000))
+    check(back.check(humidity: 75, high: 70, low: 30, now: t(1000)) == .high, "時間往回調後濕度仍會提醒")
 
     var m = HumidityMonitor()
     check(m.check(humidity: 75, high: 70, low: 30, now: t(0)) == .high, "濕度過高通知")
@@ -278,6 +331,8 @@ do {
     check(DeviceDiscovery.candidate(id: A, name: "LYWSD03MMC", rssi: -50, serviceData: ["FCD2": bt])?.kind == .broadcast, "搜尋：可解析廣播優先")
     check(DeviceDiscovery.candidate(id: A, name: "", rssi: -50, serviceData: ["FCD2": bt])?.name == "BTHome 溫濕度計", "搜尋：無名稱")
     check(DeviceDiscovery.candidate(id: A, name: "Phone", rssi: -40, serviceData: [:]) == nil, "搜尋：無關裝置")
+    let long = String(repeating: "長", count: 200)
+    check(DeviceDiscovery.candidate(id: A, name: long + "LYWSD03MMC", rssi: -50, serviceData: [:])?.name.count == DeviceList.maxNameLength, "搜尋：名稱過長要縮短，分類不受影響")
     let c1 = DiscoveredDevice(id: A, name: "a", kind: .stock, rssi: -80, measurement: nil)
     let c2 = DiscoveredDevice(id: B, name: "b", kind: .stock, rssi: nil, measurement: nil)
     let c3 = DiscoveredDevice(id: "C", name: "c", kind: .stock, rssi: -40, measurement: nil)
@@ -354,6 +409,31 @@ do {
     check(!g4.afterPendingDue(now: t0 + 9000), "補讀過不再讀")
     _ = g4.afterNetworkChange(office, now: t0 + 1700)
     check(g4.pendingDueAt != nil && g4.afterWake(now: t0 + 1800) && g4.pendingDueAt == nil, "喚醒取消待補讀")
+
+    // 系統時間往回調：上次觸發落在未來，當作到期
+    var g5 = ReprobeGate()
+    _ = g5.afterNetworkChange(home, now: t0)
+    check(g5.afterWake(now: t0 + 90_000) && g5.afterWake(now: t0), "時間往回調後喚醒照樣重讀")
+    check(g5.afterNetworkChange(office, now: t0 + 90_000) && g5.afterNetworkChange(home, now: t0 + 500), "時間往回調後換網路照樣重讀")
+    check(!g5.afterNetworkChange(office, now: t0 + 600) && g5.afterPendingDue(now: t0 - 5000), "時間往回調後補讀不會等到舊的時間")
+
+    // 讀閘道：外部輸出要先確認是 IP 才交給 arp；指令卡住或不存在都要能回來
+    var asked: [[String]] = []
+    func read(_ gateway: String) -> NetworkSignature {
+        asked = []
+        return NetworkSignature.readCurrent { path, args in
+            asked.append(args)
+            return path.hasSuffix("route") ? "gateway: \(gateway)\ninterface: en0\n" : "? (192.0.2.1) at 2:0:0:0:0:1 on en0"
+        }
+    }
+    check(read("192.0.2.1") == NetworkSignature(gatewayIP: "192.0.2.1", gatewayMAC: "2:0:0:0:0:1") && asked.count == 2, "正常閘道")
+    for odd in ["-ad", "link#12", "192.0.2.1 -d", "example.com"] {
+        check(read(odd) == NetworkSignature() && asked.count == 1, "不是 IP 的閘道不交給 arp：\(odd)")
+    }
+    let began = Date()
+    check(NetworkSignature.run("/bin/sleep", ["30"], timeout: 0.3) == nil && Date().timeIntervalSince(began) < 15, "指令卡住會逾時")
+    check(NetworkSignature.run("/nonexistent/command", []) == nil, "指令無法啟動")
+    check(NetworkSignature.run("/bin/echo", ["ok"]) == "ok\n", "指令正常結束")
 
     // route、arp 輸出解析 (macOS 格式)
     let route = """
