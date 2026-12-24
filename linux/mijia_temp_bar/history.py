@@ -60,30 +60,32 @@ class HistoryManager:
         ))
         self._compact_and_save()
 
-    def replace_all(self, points: List[HistoryPoint]) -> None:
-        """用裝置內存的紀錄補空白後整批寫回。"""
+    def replace_all(self, points: List[HistoryPoint]) -> bool:
+        """用裝置內存的紀錄補空白後整批寫回；False 表示沒有寫進檔案。"""
         self.points = list(points)
-        self._compact_and_save()
+        return self._compact_and_save()
 
     def _now(self) -> float:
         return time.time()
 
-    def _compact_and_save(self) -> None:
+    def _compact_and_save(self) -> bool:
         """依保存天數清掉過期資料、超過 30 天的合併成每小時一筆，再寫檔。"""
         from . import device_history  # device_history 也引用本模組的 HistoryPoint，避免循環 import
         retention = device_history.retention_days(settings.get(device_history.RETENTION_KEY))
         self.points = device_history.compact(self.points, self._now(), retention)
         if len(self.points) > self.MAX_POINTS:
             del self.points[:len(self.points) - self.MAX_POINTS]
-        self._save()
+        return self._save()
 
-    def _save(self) -> None:
+    def _save(self) -> bool:
         if self._read_only:
-            return
+            return False
         try:
             atomic_write_text(self.storage_path, json.dumps([asdict(p) for p in self.points]))
         except OSError as e:
             mijia_log(f"無法寫入歷史檔 {self.storage_path.name}: {e}")
+            return False
+        return True
 
     def _load(self) -> None:
         try:

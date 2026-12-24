@@ -12,6 +12,7 @@ final class StatusBarController: NSObject {
     private var states: [String: DeviceState] = [:]
     // 讀歷史途中延長了保存天數：那次的「已讀到」是照舊天數算的，不能寫回去，否則新納入的空白永遠不補
     private var retentionGeneration = 0
+    private var backfill = BackfillProgress(store: UserDefaults.standard)
     private var gapGeneration: [String: Int] = [:]
     private var shownID: String?   // 狀態列目前顯示的裝置 (維持附近那台，不在兩台間跳)
     private var displayStyle: DisplayStyle = .statsBadge
@@ -20,7 +21,7 @@ final class StatusBarController: NSObject {
     private var adapterHint: String?
     private var forceVisibleTimer: Timer?
     private var statusWriteTimer: Timer?
-    private var lastStatusWrite = Date.distantPast
+    private var lastStatusWrite = -TimeInterval.infinity  // 開機後的秒數
 
     private let popover = NSPopover()
     private var popoverAnchorWidth: CGFloat = 0  // 面板打開時狀態列圖示的寬度
@@ -304,7 +305,7 @@ final class StatusBarController: NSObject {
 
     private func scheduleStatusWrite() {
         guard statusWriteTimer == nil else { return }
-        let wait = max(0, 5 - Date().timeIntervalSince(lastStatusWrite))
+        let wait = max(0, 5 - (ProcessInfo.processInfo.systemUptime - lastStatusWrite))
         let t = Timer(timeInterval: wait, repeats: false) { [weak self] _ in self?.writeStatus() }
         RunLoop.main.add(t, forMode: .common)
         statusWriteTimer = t
@@ -312,7 +313,7 @@ final class StatusBarController: NSObject {
 
     private func writeStatus() {
         statusWriteTimer = nil
-        lastStatusWrite = Date()
+        lastStatusWrite = ProcessInfo.processInfo.systemUptime
         StatusFile.write(StatusFile.payload(devices: deviceStore.devices, states: states, primaryID: deviceStore.primaryID,
                                             displayedID: displayedID, interval: bluetoothManager.refreshInterval,
                                             adapterStatus: adapterStatus))
@@ -434,35 +435,30 @@ extension StatusBarController: BluetoothManagerDelegate {
         dashboardController?.refreshStatus()
     }
 
-    private static let backfillCoveredKey = "HistoryBackfillCoveredUntil"  // [裝置 id: 上次完整讀過裝置歷史的時間]
-
     func historyRetentionExtended() {
         retentionGeneration += 1
-        UserDefaults.standard.removeObject(forKey: Self.backfillCoveredKey)
+        backfill.reset()
         bluetoothManager.resetHistoryRetry()
     }
 
     func historyGapStart(deviceID: String, interval: TimeInterval) -> Date? {
+        guard !backfill.isPaused(deviceID) else { return nil }
         gapGeneration[deviceID] = retentionGeneration
-        let covered = (UserDefaults.standard.dictionary(forKey: Self.backfillCoveredKey) as? [String: Date])?[deviceID]
         return DeviceHistory.gapStart(points: HistoryManager.forDevice(deviceID).points.map(\.timestamp), now: Date(),
-                                      coveredUntil: covered, interval: interval, retentionDays: HistoryManager.retentionDays)
+                                      coveredUntil: backfill.covered(deviceID), interval: interval, retentionDays: HistoryManager.retentionDays)
     }
 
     func didReceiveHourlyHistory(_ records: [HourlyRecord], deviceNow: UInt32, reading: SensorReading,
                                  deviceID: String, coveredThrough: Date?) {
         guard deviceStore.device(deviceID) != nil else { return }
-        if let through = coveredThrough, gapGeneration[deviceID] == retentionGeneration {
-            var covered = UserDefaults.standard.dictionary(forKey: Self.backfillCoveredKey) as? [String: Date] ?? [:]
-            covered[deviceID] = through
-            UserDefaults.standard.set(covered, forKey: Self.backfillCoveredKey)
-        }
+        let through = gapGeneration[deviceID] == retentionGeneration ? coveredThrough : nil
         let history = HistoryManager.forDevice(deviceID)
         let before = history.points.count
         let merged = DeviceHistory.fill(existing: history.points, records: records, deviceNow: deviceNow, now: Date(),
                                         voltage: reading.voltage, battery: reading.batteryPercent)
-        guard merged.count > before else { return }
-        history.replaceAll(merged)
+        // 沒有新增也要寫：上次可能只補進記憶體、沒寫進檔案
+        guard merged.count > before || through != nil else { return }
+        guard backfill.save(merged, to: history, id: deviceID, through: through), merged.count > before else { return }
         mijiaLog("用裝置歷史補上 \(merged.count - before) 筆空白 [\(deviceID)]")
     }
 }

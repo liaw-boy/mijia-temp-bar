@@ -126,6 +126,16 @@ class PerDeviceHistoryTests(unittest.TestCase):
         history.add_point(20.0, 50.0, 3.0, 100, timestamp=1.0)
         self.assertTrue(path.is_dir())
 
+    def test_replace_all_reports_whether_it_was_saved(self):
+        path = self.base / "A4C138000001.json"
+        history = HistoryManager(path)
+        self.assertTrue(history.replace_all([]))
+        with mock.patch("mijia_temp_bar.history.atomic_write_text", side_effect=OSError("full")):
+            self.assertFalse(history.replace_all([]))
+        path.unlink()
+        path.mkdir()
+        self.assertFalse(HistoryManager(path).replace_all([]))  # 讀不到的檔案不寫入
+
 
 if __name__ == "__main__":
     unittest.main()

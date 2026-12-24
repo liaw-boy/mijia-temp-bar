@@ -37,6 +37,7 @@ final class HistoryManager {
     private static let saveInterval: TimeInterval = 60
     private var lastSave: TimeInterval?  // 開機後的秒數，不受調整時間影響
     private var savePending = false
+    private var lastSaveFailed = false  // 只在 io 佇列讀寫
 
     static let retentionKey = "HistoryRetentionDays"
     /// 歷史保存天數 (設定頁可選)；最近 30 天完整保留，更舊的每小時留一筆
@@ -72,11 +73,12 @@ final class HistoryManager {
         io.sync {}
     }
 
-    /// 遷移回填或用裝置歷史補空白後整批寫回；回傳時已寫完 (補到哪裡另外記，不能記了卻沒寫進檔案)
-    func replaceAll(_ newPoints: [HistoryPoint]) {
+    /// 遷移回填或用裝置歷史補空白後整批寫回；回傳時已寫完，false 表示沒有寫進檔案
+    @discardableResult
+    func replaceAll(_ newPoints: [HistoryPoint]) -> Bool {
         points = newPoints
         compactAndSave()
-        Self.io.sync {}
+        return Self.io.sync { !readOnly && !lastSaveFailed }
     }
 
     /// 依保存天數清掉過期資料、超過 30 天的合併成每小時一筆，再寫檔
@@ -92,13 +94,15 @@ final class HistoryManager {
 
     private func saveHistory() {
         guard !readOnly else { return }
-        Self.io.async { [points, storageURL] in
+        Self.io.async { [self, points, storageURL] in
             do {
                 let data = try JSONEncoder().encode(points)
                 try FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(),
                                                         withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
                 try data.write(to: storageURL, options: .atomic)
+                lastSaveFailed = false
             } catch {
+                lastSaveFailed = true
                 DispatchQueue.main.async { mijiaLog("無法寫入歷史檔 \(storageURL.lastPathComponent)：\(error.localizedDescription)") }
             }
         }
@@ -166,5 +170,45 @@ final class HistoryManager {
             csv.append(row)
         }
         try csv.write(to: url, atomically: true, encoding: .utf8)
+    }
+}
+
+/// 裝置歷史補到哪裡 (每台裝置)。寫進歷史檔才記，否則那段空白再也不會補；
+/// 寫不進去時先停一陣子不讀，否則同一段空白每次輪詢都會重讀，耗溫濕度計的電池
+struct BackfillProgress {
+    static let key = "HistoryBackfillCoveredUntil"  // [裝置 id: 上次完整讀過裝置歷史的時間]
+    static let retryInterval: TimeInterval = 3 * 3600
+
+    let store: KeyValueStore
+    private var failedAt: [String: TimeInterval] = [:]  // 開機後的秒數
+
+    init(store: KeyValueStore) { self.store = store }
+
+    func covered(_ id: String) -> Date? { (store.object(forKey: Self.key) as? [String: Date])?[id] }
+
+    func isPaused(_ id: String, uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        failedAt[id].map { uptime - $0 < Self.retryInterval } ?? false
+    }
+
+    /// 寫入補好的歷史，成功才記下補到 through；回傳是否寫成功
+    mutating func save(_ points: [HistoryPoint], to history: HistoryManager, id: String, through: Date?,
+                       uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        guard history.replaceAll(points) else {
+            failedAt[id] = uptime
+            return false
+        }
+        failedAt[id] = nil
+        if let through = through {
+            var all = store.object(forKey: Self.key) as? [String: Date] ?? [:]
+            all[id] = through
+            store.set(all, forKey: Self.key)
+        }
+        return true
+    }
+
+    /// 保存天數變長：從頭再補
+    mutating func reset() {
+        failedAt = [:]
+        store.set(nil, forKey: Self.key)
     }
 }

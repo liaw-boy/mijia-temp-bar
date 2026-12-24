@@ -6,8 +6,9 @@
 
 import math
 import struct
+import time
 from dataclasses import dataclass
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .history import HistoryPoint
 
@@ -179,3 +180,38 @@ def fill(existing: Sequence[HistoryPoint], records: Iterable[HourlyRecord], devi
     if not added:
         return list(existing)
     return sorted([*existing, *added], key=lambda p: p.timestamp)
+
+
+class BackfillProgress:
+    """裝置歷史補到哪裡 (每台裝置)。寫進歷史檔才記，否則那段空白再也不會補；
+    寫不進去時先停一陣子不讀，否則同一段空白每次輪詢都會重讀，耗溫濕度計的電池。"""
+
+    def __init__(self, store, clock=time.monotonic) -> None:
+        self._store = store
+        self._clock = clock
+        self._failed_at: Dict[str, float] = {}
+
+    def covered(self, device_id: str) -> Optional[float]:
+        raw = self._store.get(COVERED_KEY)
+        value = raw.get(device_id) if isinstance(raw, dict) else None
+        return value if isinstance(value, (int, float)) else None
+
+    def paused(self, device_id: str) -> bool:
+        failed = self._failed_at.get(device_id)
+        return failed is not None and self._clock() - failed < RETRY_INTERVAL
+
+    def save(self, points: List[HistoryPoint], history, device_id: str, through: Optional[float]) -> bool:
+        """寫入補好的歷史，成功才記下補到 through；回傳是否寫成功。"""
+        if not history.replace_all(points):
+            self._failed_at[device_id] = self._clock()
+            return False
+        self._failed_at.pop(device_id, None)
+        if through is not None:
+            raw = self._store.get(COVERED_KEY)
+            self._store.set(COVERED_KEY, {**(raw if isinstance(raw, dict) else {}), device_id: through})
+        return True
+
+    def reset(self) -> None:
+        """保存天數變長：從頭再補。"""
+        self._failed_at.clear()
+        self._store.set(COVERED_KEY, {})

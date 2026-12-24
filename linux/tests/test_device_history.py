@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from mijia_temp_bar import device_history as dh
 from mijia_temp_bar.history import HistoryPoint
@@ -118,6 +119,42 @@ class FillTests(unittest.TestCase):
     def test_no_records(self):
         existing = [HistoryPoint(self.NOW, 20.0, 50.0, 3.0, 90)]
         self.assertEqual(dh.fill(existing, [], 0, self.NOW, 3.0, 90), existing)
+
+
+class BackfillProgressTests(unittest.TestCase):
+    A, B = "A4:C1:38:00:00:01", "A4:C1:38:00:00:02"
+
+    class Store(dict):
+        def set(self, key, value):
+            self[key] = value
+
+    def setUp(self):
+        self.now = 100.0
+        self.saved = True
+        self.history = mock.Mock(replace_all=lambda _points: self.saved)
+        self.progress = dh.BackfillProgress(self.Store(), clock=lambda: self.now)
+
+    def test_recorded_only_after_saving(self):
+        self.saved = False
+        self.assertFalse(self.progress.save([], self.history, self.A, 1000.0))
+        self.assertIsNone(self.progress.covered(self.A))
+        self.assertTrue(self.progress.paused(self.A))   # 不馬上重讀同一段
+        self.assertFalse(self.progress.paused(self.B))
+        self.now += dh.RETRY_INTERVAL
+        self.assertFalse(self.progress.paused(self.A))
+        self.saved = True
+        self.assertTrue(self.progress.save([], self.history, self.A, 1000.0))
+        self.assertEqual(self.progress.covered(self.A), 1000.0)
+
+    def test_partial_read_and_reset(self):
+        self.progress.save([], self.history, self.A, None)
+        self.assertIsNone(self.progress.covered(self.A))
+        self.progress.save([], self.history, self.A, 1000.0)
+        self.saved = False
+        self.progress.save([], self.history, self.B, 1000.0)
+        self.progress.reset()
+        self.assertIsNone(self.progress.covered(self.A))
+        self.assertFalse(self.progress.paused(self.B))
 
 
 if __name__ == "__main__":
