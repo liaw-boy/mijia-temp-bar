@@ -1,5 +1,6 @@
 import unittest
 
+from mijia_temp_bar.notifications import next_low_battery_state
 from mijia_temp_bar.parsers import (
     MODE_ATC,
     MODE_BTHOME,
@@ -117,6 +118,28 @@ class BTHomeTests(unittest.TestCase):
         self.assertIsNone(parse_bthome(bytes.fromhex("40" "022909" "03ffff")))  # 655.35 %
         m = parse_bthome(bytes.fromhex("40" "01ff" "022909" "03d711" "0cffff"))
         self.assertEqual((m.battery_percent, m.voltage), (100, 3.0))
+
+
+class ImplausibleVoltageTests(unittest.TestCase):
+    """電壓損毀 (0V / 65V)：溫濕度照用；壞封包不能被當成低電量，也不能被當成換了新電池。"""
+
+    def test_atc(self):
+        head = "a4c138000001" "00eb2d" "32"  # 23.5°C 45% 電量 50%
+        self.assertEqual(parse_environmental_service_data(bytes.fromhex(head + "09f601")).voltage, 2.55)
+        for volt in ("0000", "ffff"):
+            m = parse_environmental_service_data(bytes.fromhex(head + volt + "01"))
+            self.assertEqual((m.temperature, m.voltage), (23.5, 2.61))
+            self.assertEqual(next_low_battery_state(1000.0, m.battery_percent, m.voltage, 1500.0), (False, 1000.0))
+            self.assertEqual(next_low_battery_state(None, m.battery_percent, m.voltage, 1500.0), (False, None))
+
+    def test_new_battery_is_kept(self):
+        m = parse_environmental_service_data(bytes.fromhex("a4c138000001" "00eb2d" "64" "0ce4" "01"))
+        self.assertEqual(m.voltage, 3.3)
+
+    def test_pvvx_and_bthome(self):
+        m = parse_environmental_service_data(bytes.fromhex("010000" "38c1a4" "2909d711" "ffff" "57" "0105"))
+        self.assertEqual((m.humidity, m.voltage), (45.67, 2.883))
+        self.assertEqual(parse_bthome(bytes.fromhex("40" "0132" "022909" "03d711" "0cffff")).voltage, 2.61)
 
 
 if __name__ == "__main__":

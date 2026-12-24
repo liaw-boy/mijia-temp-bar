@@ -31,7 +31,8 @@ def is_low(battery_percent: int, voltage: float) -> bool:
 def should_alert(battery_percent: int, voltage: float, last_alert: Optional[float], now: float) -> bool:
     if not is_low(battery_percent, voltage):
         return False
-    return last_alert is None or now - last_alert >= COOLDOWN_SECONDS
+    # 上次時間在未來 (系統時間往回調)：當作已經到期，否則可能好幾天都不提醒
+    return last_alert is None or not 0 <= now - last_alert < COOLDOWN_SECONDS
 
 
 def is_enabled() -> bool:
@@ -109,7 +110,7 @@ class HumidityMonitor:
             return None
 
         new_excursion = current != self._state
-        repeat_due = self._last_alert is None or now - self._last_alert >= HUMIDITY_REPEAT_SECONDS
+        repeat_due = self._last_alert is None or not 0 <= now - self._last_alert < HUMIDITY_REPEAT_SECONDS
         if not (new_excursion or repeat_due):
             return None
         self._state = current

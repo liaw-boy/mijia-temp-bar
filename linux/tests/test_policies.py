@@ -36,6 +36,9 @@ class LowBatteryTests(unittest.TestCase):
         self.assertFalse(should_alert(10, 2.5, 1000.0, 1000.0 + COOLDOWN_SECONDS - 1))
         self.assertTrue(should_alert(10, 2.5, 1000.0, 1000.0 + COOLDOWN_SECONDS))
 
+    def test_clock_moved_back_counts_as_due(self):
+        self.assertTrue(should_alert(10, 2.5, 900_000.0, 1000.0))
+
     def test_no_alert_when_battery_ok(self):
         self.assertFalse(should_alert(80, 3.0, None, 1000.0))
 
@@ -52,6 +55,11 @@ class HumidityMonitorTests(unittest.TestCase):
         self.assertEqual(m.check(75, 70, 30, 0), "high")
         self.assertIsNone(m.check(75, 70, 30, HUMIDITY_REPEAT_SECONDS - 1))
         self.assertEqual(m.check(75, 70, 30, HUMIDITY_REPEAT_SECONDS), "high")
+
+    def test_clock_moved_back_counts_as_due(self):
+        monitor = HumidityMonitor()
+        monitor.check(75, 70, 30, 900_000.0)
+        self.assertEqual(monitor.check(75, 70, 30, 1000.0), "high")
 
     def test_low_and_switching_direction(self):
         m = HumidityMonitor()

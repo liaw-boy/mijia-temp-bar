@@ -43,6 +43,16 @@ def _is_plausible(temp: float, hum: float) -> bool:
     return -40.0 <= temp <= 85.0 and 0.0 <= hum <= 100.0
 
 
+def _voltage_or_estimate(volt: Optional[float], percent: int) -> float:
+    """廣播可偽造或損毀：不合理 (或沒有) 的電壓改用電量估計，溫濕度照常採用。
+
+    估計值不低於 2.61V：不會自己觸發低電壓提醒，也不會在電量偏低時被當成換了新電池。
+    """
+    if volt is not None and 1.8 <= volt <= 3.7:
+        return volt
+    return max(2.61, round(2.1 + percent * 0.009, 3))
+
+
 def parse_stock_gatt(data: bytes) -> Optional[Measurement]:
     """原廠韌體 Characteristic EBE0CCC1：int16 溫度 (0.01°C) + uint8 濕度 + uint16 電壓 (mV)，皆為 little-endian。"""
     if len(data) < 5:
@@ -63,7 +73,7 @@ def _parse_atc1441(data: bytes) -> Optional[Measurement]:
     volt = int.from_bytes(data[10:12], "big") / 1000.0
     if not _is_plausible(temp, hum):
         return None
-    return Measurement(temp, hum, bat, volt, MODE_ATC)
+    return Measurement(temp, hum, bat, _voltage_or_estimate(volt, bat), MODE_ATC)
 
 
 def _parse_pvvx(data: bytes) -> Optional[Measurement]:
@@ -74,7 +84,7 @@ def _parse_pvvx(data: bytes) -> Optional[Measurement]:
     bat = min(100, data[12])
     if not _is_plausible(temp, hum):
         return None
-    return Measurement(temp, hum, bat, volt, MODE_PVVX)
+    return Measurement(temp, hum, bat, _voltage_or_estimate(volt, bat), MODE_PVVX)
 
 
 def parse_environmental_service_data(data: bytes) -> Optional[Measurement]:
@@ -141,10 +151,11 @@ def parse_bthome(data: bytes) -> Optional[Measurement]:
     # 廣播沒有驗證，任何人都能偽造：範圍與 macOS 版一致
     if temp is None or hum is None or not (-40.0 <= temp <= 85.0 and 0.0 <= hum <= 100.0):
         return None
+    percent = min(100, bat) if bat is not None else 100
     return Measurement(
         round(temp, 2),
         round(hum, 2),
-        min(100, bat) if bat is not None else 100,
-        round(volt, 3) if volt is not None and 1.8 <= volt <= 3.7 else 3.0,
+        percent,
+        round(_voltage_or_estimate(volt, percent), 3),
         MODE_BTHOME,
     )

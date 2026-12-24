@@ -17,7 +17,8 @@ enum LowBatteryPolicy {
         guard isLow(percent: percent, voltage: voltage) else {
             return (false, percent > recoveredPercent && voltage > recoveredVoltage ? nil : lastAlert)
         }
-        if let last = lastAlert, now.timeIntervalSince(last) < cooldown {
+        // 上次時間在未來 (系統時間往回調)：當作已經到期，否則可能好幾天都不提醒
+        if let last = lastAlert, (0..<cooldown).contains(now.timeIntervalSince(last)) {
             return (false, last)
         }
         return (true, now)
@@ -46,7 +47,7 @@ struct HumidityMonitor {
             return nil
         }
         let newExcursion = current != state
-        let repeatDue = lastAlert.map { now.timeIntervalSince($0) >= Self.repeatInterval } ?? true
+        let repeatDue = lastAlert.map { !(0..<Self.repeatInterval).contains(now.timeIntervalSince($0)) } ?? true
         guard newExcursion || repeatDue else { return nil }
         state = current
         lastAlert = now

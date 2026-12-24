@@ -16,6 +16,13 @@ enum AdvertisementParser {
         min(100, max(0, Int((volt - 2.1) / (3.0 - 2.1) * 100.0)))
     }
 
+    /// 廣播可偽造或損毀：不合理 (或沒有) 的電壓改用電量估計，溫濕度照常採用。
+    /// 估計值不低於 2.61V：不會自己觸發低電壓提醒，也不會在電量偏低時被當成換了新電池
+    private static func voltageOrEstimate(_ volt: Double?, percent: Int) -> Double {
+        if let v = volt, (1.8...3.7).contains(v) { return v }
+        return max(2.61, 2.1 + Double(percent) * 0.009)
+    }
+
     static func isStockName(_ name: String) -> Bool {
         name.contains("LYWSD03MMC") || name.hasPrefix("MJ_HT_")
     }
@@ -57,7 +64,9 @@ enum AdvertisementParser {
         let hum = Double(b[8])
         let volt = Double(uint16BE(b, 10)) / 1000.0
         guard isPlausible(temp, hum) else { return nil }
-        return Measurement(temperature: temp, humidity: hum, batteryPercent: min(100, Int(b[9])), voltage: volt, mode: modeATC)
+        let bat = min(100, Int(b[9]))
+        return Measurement(temperature: temp, humidity: hum, batteryPercent: bat,
+                           voltage: voltageOrEstimate(volt, percent: bat), mode: modeATC)
     }
 
     /// pvvx 自訂格式 (little-endian)：MAC[6] 溫度 int16 (0.01°C) 濕度 uint16 (0.01%) 電壓 uint16 (mV) 電量 uint8
@@ -66,7 +75,9 @@ enum AdvertisementParser {
         let hum = Double(uint16LE(b, 8)) / 100.0
         let volt = Double(uint16LE(b, 10)) / 1000.0
         guard isPlausible(temp, hum) else { return nil }
-        return Measurement(temperature: temp, humidity: hum, batteryPercent: min(100, Int(b[12])), voltage: volt, mode: modePVVX)
+        let bat = min(100, Int(b[12]))
+        return Measurement(temperature: temp, humidity: hum, batteryPercent: bat,
+                           voltage: voltageOrEstimate(volt, percent: bat), mode: modePVVX)
     }
 
     // BTHome v2 物件 ID -> 資料長度；遇到未知物件無法得知長度，停止解析
@@ -97,9 +108,10 @@ enum AdvertisementParser {
         }
         // 廣播資料來自附近裝置，不可信：超出合理範圍就丟棄
         guard let t = temp, let h = hum, isPlausible(t, h) else { return nil }
-        let voltage = volt.flatMap { (1.8...3.7).contains($0) ? $0 : nil } ?? 3.0
+        let percent = min(100, max(0, bat ?? 100))
+        let voltage = voltageOrEstimate(volt, percent: percent)
         return Measurement(temperature: (t * 100).rounded() / 100, humidity: (h * 100).rounded() / 100,
-                           batteryPercent: min(100, max(0, bat ?? 100)), voltage: (voltage * 1000).rounded() / 1000,
+                           batteryPercent: percent, voltage: (voltage * 1000).rounded() / 1000,
                            mode: modeBTHome)
     }
 
