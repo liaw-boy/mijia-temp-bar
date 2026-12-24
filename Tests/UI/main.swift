@@ -69,7 +69,7 @@ check(rowButtons() == before, "狀態更新不重建裝置列按鈕")
 check(descendants(dashboard.deviceCard!).contains { ($0 as? NSTextField)?.stringValue == "更新數據連線中..." }, "裝置列顯示新狀態")
 
 // 新讀數進來時，滑鼠停著的提示要留著
-let start = Date(timeIntervalSince1970: 1_750_000_000)
+let start = Date().addingTimeInterval(-19 * 300)
 let points = (0..<20).map {
     HistoryPoint(timestamp: start.addingTimeInterval(Double($0) * 300), temperature: 24 + Double($0) / 10, humidity: 50, voltage: 3, batteryPercent: 80)
 }
@@ -81,19 +81,20 @@ func picture() -> Data {
 }
 chart.updatePoints(points)
 let plain = picture()
-chart.mouseMoved(with: NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 300, y: 150), modifierFlags: [], timestamp: 0,
-                                          windowNumber: 0, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!)
-let hovered = picture()
-check(hovered != plain, "滑鼠停在圖上會顯示提示")
+let mouse = NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 300, y: 150), modifierFlags: [], timestamp: 0,
+                               windowNumber: 0, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!
+chart.mouseMoved(with: mouse)
+check(picture() != plain, "滑鼠停在圖上會顯示提示")
+// 圖表右端是現在，每次更新都會動一點：跟滑鼠移開後的同一張圖比，不跟更新前的比
 chart.updatePoints(points)
-check(picture() == hovered, "資料更新後提示仍在")
+let updated = picture()
+chart.mouseExited(with: mouse)
+check(picture() != updated, "資料更新後提示仍在")
+chart.mouseMoved(with: mouse)
 chart.updatePoints(Array(points.suffix(2)))
-let fresh = ChartView(frame: chart.frame)
-fresh.updatePoints(Array(points.suffix(2)))
 let kept = picture()
-let rep = fresh.bitmapImageRepForCachingDisplay(in: fresh.bounds)!
-fresh.cacheDisplay(in: fresh.bounds, to: rep)
-check(kept == rep.tiffRepresentation!, "那一筆已不在範圍內就收起提示")
+chart.mouseExited(with: mouse)
+check(picture() == kept, "那一筆已不在範圍內就收起提示")
 
 // 狀態列數字跟著狀態列的深淺，不跟 App 的外觀 (淺色模式配深色桌布時狀態列是深的)
 func brightness(of image: NSImage, on look: NSAppearance.Name) -> CGFloat {
