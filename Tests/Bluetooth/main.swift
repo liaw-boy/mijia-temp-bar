@@ -94,5 +94,45 @@ check(clock.central.connects.count == 2, "時間往回調後立刻重新連線")
 clock.advertise()
 check(clock.recorder.readings.count == 3, "時間往回調後仍接受廣播")
 
+// 開源廣播：收到後掃描休息，歷史取樣不能變少；一小時內每 7 秒廣播一次，掃描中才收得到
+for (interval, minSamples, maxScan) in [(10.0, 250, 3600), (30, 95, 1100), (60, 53, 500), (90, 37, 600), (300, 11, 500)] {
+    let r = Rig([broadcast])
+    r.manager.setRefreshInterval(interval)
+    let start = Date()
+    var samples = 0, lastSample = -Double.infinity, scanned = 0
+    for t in 0..<3600 {
+        r.manager.clock = { start.addingTimeInterval(Double(t)) }
+        r.manager.setDevices([broadcast], order: [])  // 觸發掃描判斷 (平常由計時器觸發)
+        guard r.central.isScanning else { continue }
+        scanned += 1
+        let before = r.recorder.readings.count
+        if t % 7 == 0 { r.advertise() }
+        if r.recorder.readings.count > before, Double(t) - lastSample >= interval { samples += 1; lastSample = Double(t) }
+    }
+    check(samples >= minSamples && scanned <= maxScan, "間隔 \(Int(interval)) 秒：記 \(samples) 筆，掃描 \(scanned) 秒")
+    if CommandLine.arguments.contains("-v") { print("間隔 \(Int(interval)) 秒：記 \(samples) 筆，掃描 \(scanned) 秒") }
+}
+
+// 廣播休息時，搜尋新裝置照樣掃描；喚醒後立刻找；不在附近的裝置不會讓掃描一直開著
+let rest = Rig([broadcast])
+let restStart = Date()
+var elapsed = 0.0
+rest.manager.clock = { restStart.addingTimeInterval(elapsed) }
+rest.advertise()
+check(!rest.central.isScanning, "收到廣播後掃描休息")
+rest.manager.startDiscovery(onUpdate: { _, _ in }, onFinish: { _ in })
+check(rest.central.isScanning, "休息中仍能搜尋新裝置")
+rest.manager.stopDiscovery()
+check(!rest.central.isScanning, "搜尋結束後繼續休息")
+rest.manager.reprobeAll(reason: "測試")
+check(rest.central.isScanning, "喚醒後立刻掃描")
+var searching = 0
+for t in 0..<7200 {
+    elapsed = Double(t)
+    rest.manager.setDevices([broadcast], order: [])
+    if t >= 3600, rest.central.isScanning { searching += 1 }
+}
+check(searching > 600 && searching <= 720, "不在附近時每 5 分鐘找 1 分鐘：\(searching) 秒")
+
 print("藍牙流程測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

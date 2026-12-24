@@ -39,6 +39,22 @@ enum Backoff {
         now < last.addingTimeInterval(-maxWait)
     }
 
+    /// 收到開源廣播後讓掃描休息多久：最長 1 分鐘，且是更新間隔的整數分之一，歷史取樣才不會每次差幾秒而少記。
+    /// 間隔短於 30 秒時不休息
+    static func broadcastRest(interval: TimeInterval) -> TimeInterval {
+        interval < 30 ? 0 : interval / (interval / 60).rounded(.up)
+    }
+
+    /// 開源廣播裝置現在要不要掃描，以及多久後再判斷。該聽的時候掃到收到為止；
+    /// 太久沒收到 (多半不在附近) 改為每 5 分鐘找 1 分鐘
+    static func broadcastScan(lastSeen: Date, restUntil: Date, interval: TimeInterval, now: Date) -> (scan: Bool, wait: TimeInterval) {
+        if now < restUntil { return (false, restUntil.timeIntervalSince(now)) }
+        let missing = now.timeIntervalSince(lastSeen) - min(max(2 * interval, 120), 900)
+        if missing < 0 { return (true, -missing) }
+        let phase = missing.truncatingRemainder(dividingBy: 300)
+        return phase < 240 ? (false, 240 - phase) : (true, 300 - phase)
+    }
+
     /// 開源廣播裝置太久沒收到廣播 (2 倍間隔且至少 2 分鐘) 即視為不在範圍內
     static func isBroadcastStale(lastSeen: Date?, interval: TimeInterval, now: Date) -> Bool {
         guard let seen = lastSeen else { return true }

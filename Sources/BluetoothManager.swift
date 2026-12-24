@@ -39,7 +39,7 @@ final class BluetoothManager: NSObject {
 
     /// wasFailing：手動更新前已連續失敗 (退避被手動重設)，這次連線仍視為連不到的裝置，可被另一台的手動更新插隊
     private struct Runtime { var due: Date; var failures = 0; var lastSuccess: Date?; var wasFailing = false }
-    private struct BroadcastState { var lastSeen: Date; var lastEmit = Date.distantPast; var staleReported = false }
+    private struct BroadcastState { var lastSeen: Date; var lastEmit = Date.distantPast; var restUntil = Date.distantPast; var staleReported = false }
     private enum Phase { case locating, connecting, connected, history }
     private struct Attempt { let id: String; let token: Int; var phase: Phase; var timer: Timer }
     /// 讀完當下數值後接著讀裝置內存的歷史；任何一步失敗都只保留已收到的部分，當下讀數照常記錄
@@ -105,7 +105,7 @@ final class BluetoothManager: NSObject {
 
     /// 更新裝置清單與輪詢順序 (order 第一台為主裝置)
     func setDevices(_ records: [DeviceRecord], order primaryFirst: [String]) {
-        let now = Date()
+        let now = clock()
         devices = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         order = primaryFirst.filter { devices[$0]?.kind == .stock }
         manualIDs = manualIDs.filter { devices[$0] != nil }
@@ -172,6 +172,7 @@ final class BluetoothManager: NSObject {
         mijiaLog("\(reason)：所有裝置立刻重新偵測")
         let now = Date()
         for id in runtimes.keys { runtimes[id]?.due = now }
+        listenToBroadcastsNow()
         scheduleTick(after: 0)
     }
 
@@ -197,9 +198,7 @@ final class BluetoothManager: NSObject {
             runtimes[id]?.failures = 0
             runtimes[id]?.due = now
         }
-        for id in broadcasts.keys {
-            broadcasts[id]?.lastSeen = now
-        }
+        listenToBroadcastsNow()
         mijiaLog("【大範圍地理圍欄】已回到居家範圍，自動喚醒並發起連線...")
         if centralManager.state == .poweredOn {
             delegate?.didUpdateAdapterStatus("已進入居家範圍，連線中...", available: true)
@@ -254,8 +253,8 @@ final class BluetoothManager: NSObject {
 
     private func scheduleTick(after seconds: TimeInterval) {
         schedulerTimer?.invalidate()
-        // 加到 common 模式：選單開著時計時器照樣觸發
-        let t = Timer(timeInterval: max(0.05, seconds), repeats: false) { [weak self] _ in self?.tick() }
+        // 加到 common 模式：選單開著時計時器照樣觸發；廣播該休息或該再掃描時也要醒來
+        let t = Timer(timeInterval: max(0.05, min(seconds, broadcastScan().wait)), repeats: false) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
         schedulerTimer = t
     }
@@ -278,6 +277,7 @@ final class BluetoothManager: NSObject {
     private func tick() {
         resetTimesIfClockWentBack()
         checkBroadcastStaleness()
+        updateScanning()
         guard centralManager.state == .poweredOn, attempt == nil else {
             scheduleTick(after: Backoff.maxWait)
             return
@@ -386,18 +386,32 @@ final class BluetoothManager: NSObject {
 
     // MARK: - 掃描與廣播
 
+    /// 任何一台需要就掃描；全部都收到後休息，不讓藍牙一直開著
+    private func broadcastScan() -> (scan: Bool, wait: TimeInterval) {
+        guard !isSuspended else { return (false, Backoff.maxWait) }
+        let now = clock()
+        let plans = broadcasts.values.map { Backoff.broadcastScan(lastSeen: $0.lastSeen, restUntil: $0.restUntil, interval: refreshInterval, now: now) }
+        return (plans.contains { $0.scan }, plans.map(\.wait).min() ?? Backoff.maxWait)
+    }
+
+    /// 喚醒、換地方、回到家：不等休息結束，立刻找廣播裝置
+    private func listenToBroadcastsNow() {
+        for id in broadcasts.keys {
+            broadcasts[id]?.lastSeen = clock()
+            broadcasts[id]?.restUntil = .distantPast
+        }
+        updateScanning()
+    }
+
     private func updateScanning() {
-        let wantBroadcast = !broadcasts.isEmpty && !isSuspended
-        let want = (wantBroadcast || !scanReasons.isEmpty) && centralManager.state == .poweredOn
+        let want = (broadcastScan().scan || !scanReasons.isEmpty) && centralManager.state == .poweredOn
         if want && !isScanning {
             isScanning = true
-            mijiaLog("開始掃描周圍藍牙設備...")
             // 不用 Service 過濾：ATC / pvvx 只廣播 Service Data，過濾可能收不到
             centralManager.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
         } else if !want && isScanning {
             isScanning = false
             centralManager.stopScan()
-            mijiaLog("停止掃描。")
         }
     }
 
@@ -411,7 +425,7 @@ final class BluetoothManager: NSObject {
 
     private func handleBroadcast(_ id: String, _ m: Measurement, rssi: Int) {
         guard var s = broadcasts[id], !isSuspended else { return }
-        let now = Date()
+        let now = clock()
         s.lastSeen = now
         if !s.staleReported && now.timeIntervalSince(s.lastEmit) < broadcastMinInterval {
             broadcasts[id] = s
@@ -419,14 +433,16 @@ final class BluetoothManager: NSObject {
         }
         s.lastEmit = now
         s.staleReported = false
+        if now >= s.restUntil { s.restUntil = now.addingTimeInterval(Backoff.broadcastRest(interval: refreshInterval)) }
         broadcasts[id] = s
+        updateScanning()  // 都收到了就休息
         let reading = SensorReading(m, name: devices[id]?.name ?? id, rssi: DeviceDiscovery.validRSSI(rssi), isBroadcast: true)
         delegate?.didUpdateReading(reading, deviceID: id)
     }
 
     private func checkBroadcastStaleness() {
         guard !isSuspended else { return }
-        let now = Date()
+        let now = clock()
         for (id, s) in broadcasts where !s.staleReported
             && Backoff.isBroadcastStale(lastSeen: s.lastSeen, interval: refreshInterval, now: now) {
             broadcasts[id]?.staleReported = true
