@@ -62,22 +62,25 @@ struct NetworkSignature: Equatable {
         return NetworkSignature(gatewayIP: ip, gatewayMAC: run("/usr/sbin/arp", ["-n", ip]).flatMap(parseARP))
     }
 
-    /// 執行指令並回傳輸出；啟動失敗或逾時 (指令卡住) 為 nil
-    static func run(_ path: String, _ arguments: [String], timeout: TimeInterval = 5) -> String? {
+    /// 執行指令並回傳輸出；啟動失敗或逾時為 nil。逾時先請它結束，killDelay 後還在就強制結束；最多等 timeout + killDelay。
+    /// shortcut: 結束後才讀輸出，超過管線緩衝 (約 16 KB) 的指令會等到逾時；要跑輸出更多的指令時改成邊跑邊讀
+    static func run(_ path: String, _ arguments: [String], timeout: TimeInterval = 5, killDelay: TimeInterval = 1.5) -> String? {
         let process = Process()
         let pipe = Pipe()
+        let exited = DispatchSemaphore(value: 0)
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { _ in exited.signal() }
         do { try process.run() } catch { return nil }
-        let watchdog = DispatchWorkItem { process.terminate() }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout, execute: watchdog)
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        watchdog.cancel()
+        if exited.wait(timeout: .now() + timeout) == .timedOut {
+            process.terminate()
+            if exited.wait(timeout: .now() + killDelay) == .timedOut, process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            return nil
+        }
         guard process.terminationReason == .exit else { return nil }
-        return String(data: data, encoding: .utf8)
+        return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)
     }
 }
 

@@ -432,6 +432,16 @@ do {
     }
     let began = Date()
     check(NetworkSignature.run("/bin/sleep", ["30"], timeout: 0.3) == nil && Date().timeIntervalSince(began) < 15, "指令卡住會逾時")
+    // 不理會結束要求的指令：強制結束同一個行程，而且不會一直等
+    let pidFile = FileManager.default.temporaryDirectory.appendingPathComponent("stubborn-\(UUID().uuidString)")
+    let stubborn = Date()
+    check(NetworkSignature.run("/bin/sh", ["-c", "trap '' TERM; echo $$ > \"$0\"; exec /bin/sleep 20", pidFile.path], timeout: 1, killDelay: 0.3) == nil
+          && Date().timeIntervalSince(stubborn) < 15, "指令不理會結束要求也不會一直等")
+    let stubbornPID = (try? String(contentsOf: pidFile, encoding: .utf8)).flatMap { Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    let killLimit = Date().addingTimeInterval(10)
+    while let pid = stubbornPID, kill(pid, 0) == 0, Date() < killLimit { Thread.sleep(forTimeInterval: 0.02) }
+    check(stubbornPID.map { kill($0, 0) } == -1, "不理會結束要求的指令會被強制結束")
+    try? FileManager.default.removeItem(at: pidFile)
     check(NetworkSignature.run("/nonexistent/command", []) == nil, "指令無法啟動")
     check(NetworkSignature.run("/bin/echo", ["ok"]) == "ok\n", "指令正常結束")
 
