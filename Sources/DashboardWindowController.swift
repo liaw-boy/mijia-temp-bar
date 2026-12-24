@@ -532,6 +532,7 @@ final class DashboardWindowController: NSWindowController {
     }
 
     func reloadData() {
+        chartView.maxGap = DeviceHistory.chartGap(interval: UserDefaults.standard.double(forKey: "RefreshIntervalSeconds"))
         let points = selectedHistory?.points ?? []
         chartView.updatePoints(points)
         exportButton.isEnabled = !points.isEmpty

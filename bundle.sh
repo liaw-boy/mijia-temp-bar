@@ -12,17 +12,26 @@ rm -rf AppIcon.iconset
 MIN_MACOS=12.0
 
 echo "==> 正在編譯 MijiaTempBar (Swift Native)..."
-swiftc -O -module-cache-path /tmp/clang_cache \
-    -target "$(uname -m)-apple-macos$MIN_MACOS" \
-    -framework AppKit \
-    -framework CoreBluetooth \
-    -framework UserNotifications \
-    -framework CoreLocation \
-    -framework Network \
-    -framework CoreWLAN \
-    -framework ServiceManagement \
-    Sources/*.swift \
-    -o MijiaTempBar
+# Apple 晶片與 Intel 各編一份再合併，兩種 Mac 都能執行
+BUILD=$(mktemp -d)
+trap 'rm -rf "$BUILD"' EXIT
+pids=()
+for arch in arm64 x86_64; do
+    swiftc -O -module-cache-path /tmp/clang_cache \
+        -target "$arch-apple-macos$MIN_MACOS" \
+        -framework AppKit \
+        -framework CoreBluetooth \
+        -framework UserNotifications \
+        -framework CoreLocation \
+        -framework Network \
+        -framework CoreWLAN \
+        -framework ServiceManagement \
+        Sources/*.swift \
+        -o "$BUILD/$arch" &
+    pids+=($!)
+done
+for pid in $pids; do wait $pid; done  # 任一份編譯失敗就停止
+lipo -create "$BUILD/arm64" "$BUILD/x86_64" -output MijiaTempBar
 
 APP="MijiaTempBar.app"
 echo "==> 正在專案目錄打包 $APP..."
@@ -51,7 +60,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.10.0</string>
+    <string>1.10.3</string>
     <key>LSMinimumSystemVersion</key>
     <string>$MIN_MACOS</string>
     <key>LSUIElement</key>

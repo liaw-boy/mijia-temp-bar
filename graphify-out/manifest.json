@@ -6,15 +6,15 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1794574110.5551016,
-    "seen": 1796615288.0274382,
-    "ast_hash": "2277a6923af90186fb3d8aedf7882cd1",
+    "mtime": 1798037789.0122023,
+    "seen": 1798037806.9029279,
+    "ast_hash": "323e540f7fe5e666906c55549400cc94",
     "semantic_hash": ""
   },
   "Sources/AdvertisementParser.swift": {
-    "mtime": 1794730741.2189815,
-    "seen": 1796615288.02744,
-    "ast_hash": "658f2078101ccc8d1f841217b7837422",
+    "mtime": 1797945924.7063754,
+    "seen": 1797946178.171511,
+    "ast_hash": "f63a97df4f9b2421a1069c13b17acb76",
     "semantic_hash": ""
   },
   "Sources/AlertPolicies.swift": {
@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "Sources/ChartView.swift": {
-    "mtime": 1797917364.5686765,
-    "seen": 1797917435.443199,
-    "ast_hash": "ed5c00b601f24b4ab1bfd7fad21e72a5",
+    "mtime": 1798037011.0937998,
+    "seen": 1798037183.6309912,
+    "ast_hash": "2371daf75aeabe0c4b47c65ad1e58cd8",
     "semantic_hash": ""
   },
   "Sources/DashboardSettingsPane.swift": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "Sources/DashboardWindowController.swift": {
-    "mtime": 1797917364.5624523,
-    "seen": 1797917435.443201,
-    "ast_hash": "77177e18ed4412b0c36c38e8dc0351c0",
+    "mtime": 1798037132.9156997,
+    "seen": 1798037183.630993,
+    "ast_hash": "51144ff03e5d13bae05994fc83662612",
     "semantic_hash": ""
   },
   "Sources/DeviceDiscovery.swift": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "Sources/DeviceHistory.swift": {
-    "mtime": 1794735088.2589214,
-    "seen": 1796615288.027445,
-    "ast_hash": "5d5273fe15096654f1506ec4becd8edc",
+    "mtime": 1798037140.35969,
+    "seen": 1798037183.6309938,
+    "ast_hash": "5026028ab33c5cce6cae2ece00fb8c41",
     "semantic_hash": ""
   },
   "Sources/DeviceMenuBuilder.swift": {
@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "Sources/SensorModels.swift": {
-    "mtime": 1794730741.2227416,
-    "seen": 1796615288.027454,
-    "ast_hash": "2c5a02298fae3fc9c2ad3d04f103d8ab",
+    "mtime": 1798010209.5881329,
+    "seen": 1798010243.494273,
+    "ast_hash": "9797240ee0ef2c19cc34e91b030a4e44",
     "semantic_hash": ""
   },
   "Sources/SingleInstance.swift": {
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "Sources/StatusBarController.swift": {
-    "mtime": 1796616276.4109385,
-    "seen": 1796787171.8046641,
-    "ast_hash": "c6f352b826850049d49e024345b47b56",
+    "mtime": 1798010209.5885115,
+    "seen": 1798010243.4942741,
+    "ast_hash": "580c55d1f7ca72bd7d4ed66ace02af0e",
     "semantic_hash": ""
   },
   "Sources/StatusFile.swift": {
@@ -186,15 +186,15 @@
     "semantic_hash": ""
   },
   "Tests/main.swift": {
-    "mtime": 1797915373.6522286,
-    "seen": 1797915375.671225,
-    "ast_hash": "f592067b4cc31185ebbc386a23bd8ba2",
+    "mtime": 1798037132.9160151,
+    "seen": 1798037183.6310122,
+    "ast_hash": "30f966b8b432bc422c380ff153b6e840",
     "semantic_hash": ""
   },
   "bundle.sh": {
-    "mtime": 1797922596.4066398,
-    "seen": 1797922921.4795752,
-    "ast_hash": "516179a5ea941f0d68087aacb8291232",
+    "mtime": 1798037011.0989342,
+    "seen": 1798037183.6310132,
+    "ast_hash": "9d889b0c671967db0c7f3080d169e05b",
     "semantic_hash": ""
   },
   "generate_icon.swift": {
@@ -480,9 +480,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797922596.464119,
-    "seen": 1797922921.479614,
-    "ast_hash": "432a8e63e6275e6db5f4c32f529c263e",
+    "mtime": 1798037011.0997694,
+    "seen": 1798037183.631053,
+    "ast_hash": "21a146bcb25bd156f77b83a35754e839",
     "semantic_hash": ""
   },
   "linux/README.md": {
@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "Sources/ChartSampling.swift": {
-    "mtime": 1797915373.6514955,
-    "seen": 1797915375.671204,
-    "ast_hash": "75a5a5516d4650cac4d085067b2d2e10",
+    "mtime": 1798037011.0931213,
+    "seen": 1798037183.63099,
+    "ast_hash": "265733cd7d06346621152b5fa65a4e05",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/chart_sampling.py": {

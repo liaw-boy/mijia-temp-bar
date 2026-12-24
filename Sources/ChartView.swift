@@ -19,9 +19,13 @@ final class ChartView: CardView {
         didSet { applyRange() }
     }
 
+    /// 兩筆相隔超過這麼久就不連線
+    var maxGap = DeviceHistory.hourlyGapThreshold
+
     private var allPoints: [HistoryPoint] = []
     private var points: [HistoryPoint] = []
     var latest: Date? { allPoints.last?.timestamp }
+    private var endTime = Date()  // 圖表右端，繪製與滑鼠共用
     private var trackingArea: NSTrackingArea?
     private var hoveredPoint: HistoryPoint?
     private var hoveredPointCoord: CGPoint?
@@ -32,12 +36,8 @@ final class ChartView: CardView {
     }
 
     private func applyRange() {
-        if let range = timeRange, let last = allPoints.last {
-            let cutoff = last.timestamp.addingTimeInterval(-range)
-            points = allPoints.filter { $0.timestamp >= cutoff }
-        } else {
-            points = allPoints
-        }
+        endTime = Date()
+        points = Array(allPoints[ChartSampling.visible(allPoints.map(\.timestamp), range: timeRange, now: endTime)])
         if let h = hoveredPoint, !points.contains(h) {  // 還在範圍內就留著提示，免得每次更新都消失
             hoveredPoint = nil
             hoveredPointCoord = nil
@@ -77,9 +77,7 @@ final class ChartView: CardView {
 
     override func mouseMoved(with event: NSEvent) {
         let location = convert(event.locationInWindow, from: nil)
-        guard points.count >= 2,
-              let startTime = points.first?.timestamp,
-              let endTime = points.last?.timestamp else { return }
+        guard let startTime = points.first?.timestamp else { return }
 
         let graphRect = self.graphRect
         if graphRect.contains(location) {
@@ -128,7 +126,7 @@ final class ChartView: CardView {
         let graphRect = self.graphRect
 
         if points.isEmpty {
-            let emptyMsg = "還沒有紀錄，讀到第一筆溫濕度後就會開始畫" as NSString
+            let emptyMsg = (allPoints.isEmpty ? "還沒有紀錄，讀到第一筆溫濕度後就會開始畫" : "這段時間沒有讀數，可改選較長的時間範圍") as NSString
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: 13, weight: .medium),
                 .foregroundColor: NSColor.textSecondary
@@ -138,8 +136,7 @@ final class ChartView: CardView {
             return
         }
 
-        guard let startTime = points.first?.timestamp,
-              let endTime = points.last?.timestamp else { return }
+        guard let startTime = points.first?.timestamp else { return }
         let totalSpan = max(60.0, endTime.timeIntervalSince(startTime))
 
         // 繪製 X 軸整點時間刻度
@@ -235,13 +232,11 @@ final class ChartView: CardView {
             coordsH.append(CGPoint(x: x, y: yH))
             coordsB.append(CGPoint(x: x, y: yB))
         }
-        coordsT = ChartSampling.thin(coordsT)
-        coordsH = ChartSampling.thin(coordsH)
-        coordsB = ChartSampling.thin(coordsB)
+        let segments = ChartSampling.segments(points.map(\.timestamp), maxGap: maxGap)
 
-        // 3. 主折線 (三條線疊在一起，不鋪底色才看得清楚) 與線尾的目前值
+        // 3. 主折線 (三條線疊在一起，不鋪底色才看得清楚) 與線尾的最後一筆讀數
         for (coords, color) in [(coordsB, batColor), (coordsH, humColor), (coordsT, tempColor)] {
-            drawConnectedLine(coords: coords, color: color, in: ctx)
+            for s in segments { drawConnectedLine(coords: ChartSampling.thin(Array(coords[s])), color: color, in: ctx) }
             if let last = coords.last { drawDot(at: last, color: color, in: ctx) }
         }
 
@@ -329,11 +324,13 @@ final class ChartView: CardView {
             let y = graphRect.minY + CGFloat((val - minVal) / (maxVal - minVal)) * graphRect.height
             coords.append(CGPoint(x: x, y: y))
         }
-        coords = ChartSampling.thin(coords)
 
         // 3. 單色底與主線
-        drawFilledArea(coords: coords, minY: graphRect.minY, color: mainColor, in: ctx)
-        drawConnectedLine(coords: coords, color: mainColor, in: ctx)
+        for s in ChartSampling.segments(points.map(\.timestamp), maxGap: maxGap) {
+            let part = ChartSampling.thin(Array(coords[s]))
+            drawFilledArea(coords: part, minY: graphRect.minY, color: mainColor, in: ctx)
+            drawConnectedLine(coords: part, color: mainColor, in: ctx)
+        }
         if let last = coords.last { drawDot(at: last, color: mainColor, in: ctx) }
 
         // 4. 懸停提示
@@ -388,17 +385,17 @@ final class ChartView: CardView {
     }
 
     private func drawConnectedLine(coords: [CGPoint], color: NSColor, in ctx: CGContext) {
-        guard coords.count >= 2 else { return }
+        guard let first = coords.first else { return }
 
         let path = CGMutablePath()
-        path.move(to: coords[0])
-        for pt in coords.dropFirst() {
+        path.move(to: first)
+        for pt in coords.count == 1 ? coords[...] : coords.dropFirst() {  // 前後都中斷的單筆畫成小圓點
             path.addLine(to: pt)
         }
 
         ctx.saveGState()
         ctx.setStrokeColor(color.cgColor)
-        ctx.setLineWidth(2.0)
+        ctx.setLineWidth(coords.count == 1 ? 4.0 : 2.0)
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
         ctx.addPath(path)

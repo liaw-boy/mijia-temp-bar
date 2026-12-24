@@ -464,6 +464,39 @@ do {
     check(DeviceHistory.fill(existing: existing, records: [], deviceNow: 0, now: now, voltage: 3, battery: 90) == existing, "沒有紀錄不變")
 }
 
+// MARK: - 折線圖時間範圍
+do {
+    let now = Date(timeIntervalSince1970: 1_700_000_000), day: TimeInterval = 86400
+    func ago(_ hours: [Double]) -> [Date] { hours.map { now.addingTimeInterval(-$0 * 3600) } }
+    func visible(_ hours: [Double], _ range: TimeInterval?) -> Range<Int> { ChartSampling.visible(ago(hours), range: range, now: now) }
+    check(visible([30, 24, 12, 0], day) == 1..<4, "連線中：剛好 24 小時前與現在的那筆都算在內")
+    check(visible([39, 30, 20, 16], day) == 2..<4, "離線 16 小時：範圍從現在往回推，不是從最後一筆")
+    check(visible([72, 48], day).isEmpty, "離線超過範圍：沒有可見資料")
+    check(visible([72, 48], nil) == 0..<2, "全部")
+    check(visible([25, 1, 0.5, -72], day) == 1..<3, "時鐘曾調快 3 天：目前的資料照常顯示")
+    check(visible([25, -72], nil) == 0..<1, "全部也不含未來的讀數")
+    check(visible([-72], day).isEmpty && visible([], day).isEmpty, "只有未來的讀數或沒有資料")
+}
+
+// MARK: - 折線圖中斷處
+do {
+    func split(_ hours: [Double], _ gap: TimeInterval = DeviceHistory.hourlyGapThreshold) -> [Range<Int>] {
+        ChartSampling.segments(hours.map { Date(timeIntervalSince1970: $0 * 3600) }, maxGap: gap)
+    }
+    check(split([0, 1, 2.9, 4]) == [0..<4], "每小時一筆不算中斷")
+    check(split([0, 1, 6, 7, 20]) == [0..<2, 2..<4, 4..<5], "空白處斷開，單筆自成一段")
+    let now = Date(timeIntervalSince1970: 1_700_000_000)
+    let intervals: [TimeInterval] = [300, 3600, 7205, 9000, 43200]  // 7205：設 2 小時，加上連線耗時
+    for interval in intervals {
+        let raw = (0..<400).map { i in
+            HistoryPoint(timestamp: now.addingTimeInterval(-60 * 86400 + Double(i) * interval), temperature: 24, humidity: 50, voltage: 3, batteryPercent: 90)
+        }
+        let times = DeviceHistory.compact(raw, now: now, retentionDays: 365).map(\.timestamp)
+        check(ChartSampling.segments(times, maxGap: DeviceHistory.chartGap(interval: interval)).count == 1, "更新間隔 \(Int(interval)) 秒：壓縮後照樣連線")
+    }
+    check(split([]).isEmpty && split([5]) == [0..<1], "沒有資料或只有一筆")
+}
+
 // MARK: - 折線圖座標精簡
 do {
     func xy(_ points: [CGPoint]) -> [[Double]] { points.map { [Double($0.x), Double($0.y)] } }

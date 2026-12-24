@@ -1,6 +1,22 @@
 import Foundation
 
 enum ChartSampling {
+    /// 圖表右端是現在 (離線的時段留白)，不是最後一筆；times 由舊到新。回傳可見資料的索引範圍；
+    /// 晚於現在的讀數 (時鐘曾經調快) 不算，否則會把目前的資料擠出範圍
+    static func visible(_ times: [Date], range: TimeInterval?, now: Date) -> Range<Int> {
+        let end = times.firstIndex { $0 > now } ?? times.count
+        guard let range else { return 0..<end }
+        let cutoff = now.addingTimeInterval(-range)
+        return (times[..<end].firstIndex { $0 >= cutoff } ?? end)..<end
+    }
+
+    /// 相隔超過 maxGap 就斷開，避免用直線連過沒有資料的時段；times 由舊到新
+    static func segments(_ times: [Date], maxGap: TimeInterval) -> [Range<Int>] {
+        guard !times.isEmpty else { return [] }
+        let cuts = times.indices.dropFirst().filter { times[$0].timeIntervalSince(times[$0 - 1]) > maxGap }
+        return zip([0] + cuts, cuts + [times.count]).map { $0..<$1 }
+    }
+
     /// 畫折線前的精簡：每 1pt 寬只留第一、最低、最高與最後一點 (尖峰不會消失)。coords 的 x 必須由小到大
     static func thin(_ coords: [CGPoint]) -> [CGPoint] {
         var result: [CGPoint] = []
