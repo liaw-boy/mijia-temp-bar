@@ -47,16 +47,23 @@ struct NetworkSignature: Equatable {
         return parts[at + 1].lowercased()
     }
 
+    /// 外部輸出要先確認是 IPv4 位址，才拿去當下一個指令的參數
+    static func isIPv4(_ text: String) -> Bool {
+        var address = in_addr()
+        return inet_pton(AF_INET, text, &address) == 1
+    }
+
     /// 讀目前的預設閘道 (會執行 route、arp 指令，請在背景執行緒呼叫)。
     /// 預設路由走 VPN 等虛擬介面時視為無法判斷，不觸發也不改記錄。
-    static func readCurrent() -> NetworkSignature {
+    static func readCurrent(run: (String, [String]) -> String? = { NetworkSignature.run($0, $1) }) -> NetworkSignature {
         let route = parseRoute(run("/sbin/route", ["-n", "get", "default"]) ?? "")
-        guard let ip = route.gateway else { return NetworkSignature() }
+        guard let ip = route.gateway, isIPv4(ip) else { return NetworkSignature() }
         if let name = route.interface, isVirtualInterface(name) { return NetworkSignature() }
         return NetworkSignature(gatewayIP: ip, gatewayMAC: run("/usr/sbin/arp", ["-n", ip]).flatMap(parseARP))
     }
 
-    private static func run(_ path: String, _ arguments: [String]) -> String? {
+    /// 執行指令並回傳輸出；啟動失敗或逾時 (指令卡住) 為 nil
+    static func run(_ path: String, _ arguments: [String], timeout: TimeInterval = 5) -> String? {
         let process = Process()
         let pipe = Pipe()
         process.executableURL = URL(fileURLWithPath: path)
@@ -64,8 +71,12 @@ struct NetworkSignature: Equatable {
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { return nil }
+        let watchdog = DispatchWorkItem { process.terminate() }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout, execute: watchdog)
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
+        watchdog.cancel()
+        guard process.terminationReason == .exit else { return nil }
         return String(data: data, encoding: .utf8)
     }
 }
@@ -84,9 +95,14 @@ struct ReprobeGate {
     /// 還沒重讀的換網路要在什麼時候補讀；沒有則為 nil
     var pendingDueAt: Date? { pendingMove ? lastNetwork.addingTimeInterval(ReprobeGate.networkGap) : nil }
 
+    /// 上次觸發還在間隔內；上次時間在未來 (系統時間往回調) 就當作已經到期
+    private static func isWithin(_ gap: TimeInterval, since last: Date, now: Date) -> Bool {
+        (0..<gap).contains(now.timeIntervalSince(last))
+    }
+
     /// 從睡眠喚醒：可能已經換了地方，間隔夠就全部重讀 (也涵蓋還沒補讀的換網路)
     mutating func afterWake(now: Date = Date()) -> Bool {
-        guard now.timeIntervalSince(lastWake) >= ReprobeGate.wakeGap else { return false }
+        guard !Self.isWithin(ReprobeGate.wakeGap, since: lastWake, now: now) else { return false }
         lastWake = now
         pendingMove = false
         return true
@@ -102,11 +118,11 @@ struct ReprobeGate {
         let keepPrevious = !moved && current.gatewayMAC == nil && baseline?.gatewayIP == current.gatewayIP
         if !keepPrevious { baseline = current }
         guard moved else { return false }
-        if now.timeIntervalSince(lastWake) < ReprobeGate.wakeGap {
+        if Self.isWithin(ReprobeGate.wakeGap, since: lastWake, now: now) {
             pendingMove = false
             return false
         }
-        if now.timeIntervalSince(lastNetwork) < ReprobeGate.networkGap {
+        if Self.isWithin(ReprobeGate.networkGap, since: lastNetwork, now: now) {
             pendingMove = true
             return false
         }
@@ -117,7 +133,7 @@ struct ReprobeGate {
 
     /// 保底間隔到了：補讀之前記著的換網路
     mutating func afterPendingDue(now: Date = Date()) -> Bool {
-        guard let due = pendingDueAt, now >= due else { return false }
+        guard pendingMove, !Self.isWithin(ReprobeGate.networkGap, since: lastNetwork, now: now) else { return false }
         lastNetwork = now
         pendingMove = false
         return true

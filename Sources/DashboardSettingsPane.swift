@@ -268,9 +268,9 @@ extension DashboardWindowController {
             return
         }
         wifiBindGatewayCheckbox.state = .on
-        let gateway = LocationGatekeeper.shared.getCurrentGatewayInfo()
-        if let mac = gateway.mac {
-            wifiGatewayInfoLabel.stringValue = "目前的路由器 MAC: \(mac) (IP: \(gateway.ip ?? "未知"))"
+        guard let gateway = LocationGatekeeper.shared.gateway else { return }  // 還在讀；讀到後會再更新
+        if let mac = gateway.gatewayMAC {
+            wifiGatewayInfoLabel.stringValue = "目前的路由器 MAC: \(mac) (IP: \(gateway.gatewayIP ?? "未知"))"
         } else {
             wifiGatewayInfoLabel.stringValue = "目前沒有連上區域網路"
         }
@@ -288,7 +288,7 @@ extension DashboardWindowController {
             wifiSSIDTextField.placeholderString = "Wi-Fi 名稱 (SSID)"
         }
 
-        updateGatewayRow()
+        LocationGatekeeper.shared.checkCurrentStatus(readingGateway: true)  // 讀到後由 updatePresenceStatus 更新該列
 
         // GPS 地理圍欄
         geofenceCheckbox.state = LocationGatekeeper.shared.isEnabled ? .on : .off
@@ -346,12 +346,15 @@ extension DashboardWindowController {
 
     func updatePresenceStatus() {
         guard presenceStatusBadge != nil else { return }
+        updateGatewayRow()
 
         let isHome = LocationGatekeeper.shared.isInHomeArea
         if LocationGatekeeper.shared.isWiFiOnlyEnabled {
             let target = LocationGatekeeper.shared.targetWiFiSSID ?? "未指定"
             presenceStatusBadge.stringValue = isHome ? "狀態：已連上「\(target)」，正常讀取"
                 : "狀態：沒有連上「\(target)」，暫停讀取"
+        } else if LocationGatekeeper.shared.isEnabled, !isHome, LocationGatekeeper.shared.isLocationUnavailable {
+            presenceStatusBadge.stringValue = "狀態：讀不到目前位置，暫停讀取。請到「系統設定 > 隱私權與安全性」開啟定位服務"
         } else if LocationGatekeeper.shared.isEnabled {
             let distance = LocationGatekeeper.shared.lastKnownDistance.map { String(format: " (距家約 %.0f 公尺)", $0) } ?? ""
             presenceStatusBadge.stringValue = isHome ? "狀態：在家\(distance)，正常讀取"
@@ -378,8 +381,7 @@ extension DashboardWindowController {
 
     @objc private func handleToggleMatchGateway() {
         LocationGatekeeper.shared.matchesGateway = (wifiBindGatewayCheckbox.state == .on)
-        updateGatewayRow()  // 不整頁重新載入，正在輸入的 Wi-Fi 名稱才不會消失
-        updatePresenceStatus()
+        updatePresenceStatus()  // 不整頁重新載入，正在輸入的 Wi-Fi 名稱才不會消失
         onSettingsChanged?()
     }
 

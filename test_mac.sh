@@ -32,6 +32,7 @@ SWIFTC="${SWIFTC:-swiftc}"
 if [ "$(uname)" = Darwin ]; then
     "$SWIFTC" -module-cache-path "${TMPDIR:-/tmp}/clang_cache" \
         Sources/LocationGatekeeper.swift \
+        Sources/NetworkSignature.swift \
         Tests/Gatekeeper/Stubs.swift \
         Tests/Gatekeeper/main.swift \
         -o "$OUT-gatekeeper"

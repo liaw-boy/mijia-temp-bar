@@ -10,7 +10,13 @@ func descendants(_ view: NSView) -> [NSView] { view.subviews.flatMap { [$0] + de
 
 NSApplication.shared.setActivationPolicy(.prohibited)
 let gatekeeper = LocationGatekeeper.shared
-gatekeeper.readGateway = { ("192.0.2.1", "02:00:00:00:00:01") }
+gatekeeper.readGateway = { NetworkSignature(gatewayIP: "192.0.2.1", gatewayMAC: "02:00:00:00:00:01") }
+/// 路由器在背景讀：等判斷完 (最多 10 秒)
+func waitForGateway() {
+    let deadline = Date().addingTimeInterval(10)
+    while gatekeeper.isReadingGateway, Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+    check(!gatekeeper.isReadingGateway, "路由器沒有在時限內讀完")
+}
 
 let a = DeviceRecord(id: "00000000-0000-0000-0000-0000000000A1", name: "測試書房", kind: .stock)
 let b = DeviceRecord(id: "00000000-0000-0000-0000-0000000000B2", name: "測試臥室", kind: .broadcast)
@@ -30,35 +36,54 @@ check(!gatekeeper.isWiFiOnlyEnabled && dashboard.wifiCheckbox.state == .off, "�
 // 人在別的網路時輸入家裡的 Wi-Fi 名稱：不能把眼前的路由器當成家裡的
 CWWiFiClient.currentSSID = "Example-Office"
 gatekeeper.setTargetWiFi(ssid: "Example-Home")
+waitForGateway()
 check(gatekeeper.homeGatewayMAC == nil && !gatekeeper.isInHomeArea, "在別的網路設定時不綁定目前的路由器")
 CWWiFiClient.currentSSID = "Example-Home"
 gatekeeper.setTargetWiFi(ssid: "Example-Home")
+waitForGateway()
 check(gatekeeper.homeGatewayMAC != nil && gatekeeper.isInHomeArea, "連著指定網路時綁定路由器")
 
 // 關掉「同時比對路由器 MAC」：重新載入設定後仍是關的，且名稱不符就停機；地理圍欄用的路由器不清掉
 dashboard.wifiBindGatewayCheckbox.performClick(nil)
+waitForGateway()
 dashboard.reloadSettingsValues()
+waitForGateway()
 check(dashboard.wifiBindGatewayCheckbox.state == .off, "路由器比對可以關掉")
 CWWiFiClient.currentSSID = "Example-Office"
 gatekeeper.checkCurrentStatus()
+waitForGateway()
 check(!gatekeeper.isInHomeArea && gatekeeper.homeGatewayMAC != nil, "關掉後只看 Wi-Fi 名稱")
 dashboard.wifiBindGatewayCheckbox.performClick(nil)
+waitForGateway()
 check(gatekeeper.isInHomeArea && dashboard.wifiBindGatewayCheckbox.state == .on, "再打開就立刻用路由器判斷")
 dashboard.wifiBindGatewayCheckbox.performClick(nil)
+waitForGateway()
 gatekeeper.homeGatewayMAC = nil
 CWWiFiClient.currentSSID = "Example-Home"
 gatekeeper.setTargetWiFi(ssid: "Example-Home")
+waitForGateway()
 check(gatekeeper.isInHomeArea && gatekeeper.homeGatewayMAC == nil, "關掉時不記住目前的路由器")
 dashboard.wifiBindGatewayCheckbox.performClick(nil)
+waitForGateway()
 gatekeeper.clearWiFiSettings()
+waitForGateway()
 
 // 停機中的說明不能用「正常」的綠色
 UserDefaults.standard.values = ["GeofenceEnabled": true, "HomeGatewayMAC": "02:00:00:00:00:02"]
 gatekeeper.checkCurrentStatus()
+waitForGateway()
 dashboard.updatePresenceStatus()
 let badge = dashboard.presenceStatusBadge!
 check(badge.stringValue.contains("暫停讀取"), "離家時寫明暫停")
 check(badge.textColor == .statusAttention, "停機用橘色")
+check(dashboard.wifiGatewayInfoLabel.stringValue.contains("02:00:00:00:00:01"), "設定頁顯示讀到的路由器")
+
+// 讀不到位置而暫停：要說明原因與怎麼處理，不能只說不在家
+UserDefaults.standard.values = ["GeofenceEnabled": true, "HomeLatitude": 10.0, "HomeLongitude": 20.0]
+gatekeeper.checkCurrentStatus()
+waitForGateway()
+dashboard.updatePresenceStatus()
+check(badge.stringValue.contains("讀不到目前位置") && badge.stringValue.contains("系統設定"), "說明讀不到位置：\(badge.stringValue)")
 
 // 狀態更新只改文字，不重建按鈕 (重建會讓鍵盤與 VoiceOver 的焦點消失)
 func rowButtons() -> [NSView] { descendants(dashboard.deviceCard!).filter { $0 is NSButton } }

@@ -465,7 +465,7 @@ extension StatusBarController: BluetoothManagerDelegate {
 
 // MARK: - LocationGatekeeperDelegate
 extension StatusBarController: LocationGatekeeperDelegate {
-    func locationGatekeeperDidChangeState(isHome: Bool, reason: String) {
+    func locationGatekeeperDidCheck() {
         dashboardController?.updatePresenceStatus()
     }
 }

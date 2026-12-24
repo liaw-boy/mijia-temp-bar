@@ -27,8 +27,16 @@ final class UserDefaults {
 
 final class BluetoothManager {
     private(set) var isSuspended = false
-    func suspend(reason: String) { isSuspended = true }
+    private(set) var reason = ""
+    func suspend(reason: String) { isSuspended = true; self.reason = reason }
     func resume() { isSuspended = false }
 }
 
 func mijiaLog(_ message: String) {}
+
+final class CWWiFiClient {
+    static var currentSSID: String?
+    static func shared() -> CWWiFiClient { CWWiFiClient() }
+    func interface() -> CWWiFiClient? { self }
+    func ssid() -> String? { CWWiFiClient.currentSSID }
+}

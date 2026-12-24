@@ -20,7 +20,7 @@ final class ReprobeTriggers {
     private var wakeObserver: NSObjectProtocol?
 
     /// readSignature 會執行 route、arp 指令，在背景執行緒呼叫
-    init(readSignature: @escaping () -> NetworkSignature = NetworkSignature.readCurrent,
+    init(readSignature: @escaping () -> NetworkSignature = { NetworkSignature.readCurrent() },
          onTrigger: @escaping (String) -> Void) {
         self.readSignature = readSignature
         self.onTrigger = onTrigger
@@ -75,7 +75,7 @@ final class ReprobeTriggers {
     /// 保底間隔內又換了網路：間隔到了補讀一次
     private func schedulePendingMove() {
         guard let due = gate.pendingDueAt, pendingMoveTimer == nil else { return }
-        pendingMoveTimer = addTimer(after: max(1, due.timeIntervalSinceNow + 1)) { [weak self] in
+        pendingMoveTimer = addTimer(after: min(ReprobeGate.networkGap, max(1, due.timeIntervalSinceNow + 1))) { [weak self] in
             guard let self = self else { return }
             self.pendingMoveTimer = nil
             if self.gate.afterPendingDue() {
