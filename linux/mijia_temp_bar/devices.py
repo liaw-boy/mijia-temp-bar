@@ -3,7 +3,6 @@
 遷移原則：只新增資料，絕不覆寫或刪除舊檔與舊設定鍵，裝回舊版仍可照常使用。
 """
 
-import hashlib
 import os
 import re
 import shutil
@@ -62,9 +61,9 @@ def history_path_for(device_id: str, base: Path) -> Path:
     return base / f"{file_id(device_id)}.json"
 
 
-def export_file_name(name: str, device_id: str, timestamp: int) -> str:
-    """匯出的檔案常會分享給別人：檔名用裝置名稱，不放藍牙位址。"""
-    safe = re.sub(r"\W+", "_", name).strip("_") or hashlib.sha256(device_id.encode()).hexdigest()[:8]
+def export_file_name(name: str, timestamp: int) -> str:
+    """匯出的檔案常會分享給別人：檔名用裝置名稱，不放藍牙位址 (雜湊也能反推)。"""
+    safe = re.sub(r"\W+", "_", name).strip("_") or "sensor"
     return f"mijia_temp_history_{safe}_{timestamp}.csv"
 
 

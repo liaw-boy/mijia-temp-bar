@@ -102,11 +102,9 @@ class ListOperationTests(unittest.TestCase):
 
 class ExportFileNameTests(unittest.TestCase):
     def test_uses_name_never_the_address(self):
-        address = "A4:C1:38:00:00:01"
-        self.assertEqual(export_file_name("客廳 1/2", address, 7), "mijia_temp_history_客廳_1_2_7.csv")
+        self.assertEqual(export_file_name("客廳 1/2", 7), "mijia_temp_history_客廳_1_2_7.csv")
         for name in ("", "../"):
-            made = export_file_name(name, address, 7)
-            self.assertRegex(made, r"^mijia_temp_history_[0-9a-f]{8}_7\.csv$")
+            self.assertEqual(export_file_name(name, 7), "mijia_temp_history_sensor_7.csv")
 
 
 if __name__ == "__main__":

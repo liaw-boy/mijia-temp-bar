@@ -473,7 +473,7 @@ class DashboardWindow(Gtk.Window):
         chooser = Gtk.FileChooserNative.new("匯出溫濕度歷史數據", self, Gtk.FileChooserAction.SAVE, "儲存", "取消")
         chooser.set_do_overwrite_confirmation(True)
         device = self.controller.device_store.get(self.selected_id)
-        chooser.set_current_name(export_file_name(device.name if device else "", self.selected_id, int(time.time())))
+        chooser.set_current_name(export_file_name(device.name if device else "", int(time.time())))
         csv_filter = Gtk.FileFilter()
         csv_filter.set_name("CSV (*.csv)")
         csv_filter.add_pattern("*.csv")
