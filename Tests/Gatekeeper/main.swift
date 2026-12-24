@@ -42,5 +42,8 @@ check(stateAfterCheck(), "離家後斷網：維持停機")
 gatewayMAC = "02:00:00:00:00:01"
 check(!stateAfterCheck(), "回到居家路由器：恢復")
 
+gatekeeper.matchesGateway = false
+check(!stateAfterCheck(), "關掉 Wi-Fi 的路由器比對，不影響只靠路由器的地理圍欄")
+
 print("居家感應測試失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

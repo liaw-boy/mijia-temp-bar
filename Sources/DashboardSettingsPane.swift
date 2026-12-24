@@ -137,8 +137,7 @@ extension DashboardWindowController {
                controls: [button("使用目前 Wi-Fi", 108, #selector(handleUseCurrentWiFi))])
         wifiHintLabel = card.lastCaption
 
-        wifiBindGatewayCheckbox = checkbox(nil)
-        wifiBindGatewayCheckbox.state = .on
+        wifiBindGatewayCheckbox = checkbox(#selector(handleToggleMatchGateway))
         addRow(to: card, title: "同時比對路由器 MAC", caption: "讀取路由器資訊中...", controls: [wifiBindGatewayCheckbox])
         wifiGatewayInfoLabel = card.lastCaption
 
@@ -262,6 +261,21 @@ extension DashboardWindowController {
                              userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
+    private func updateGatewayRow() {
+        guard LocationGatekeeper.shared.matchesGateway else {
+            wifiBindGatewayCheckbox.state = .off
+            wifiGatewayInfoLabel.stringValue = "只看 Wi-Fi 名稱；沒有允許定位就讀不到名稱，會一直暫停。"
+            return
+        }
+        wifiBindGatewayCheckbox.state = .on
+        let gateway = LocationGatekeeper.shared.getCurrentGatewayInfo()
+        if let mac = gateway.mac {
+            wifiGatewayInfoLabel.stringValue = "目前的路由器 MAC: \(mac) (IP: \(gateway.ip ?? "未知"))"
+        } else {
+            wifiGatewayInfoLabel.stringValue = "目前沒有連上區域網路"
+        }
+    }
+
     // MARK: - 設定頁面數值載入
     func reloadSettingsValues() {
         retentionPopUp?.selectItem(at: DeviceHistory.retentionOptions.firstIndex(of: HistoryManager.retentionDays) ?? 0)
@@ -274,13 +288,7 @@ extension DashboardWindowController {
             wifiSSIDTextField.placeholderString = "Wi-Fi 名稱 (SSID)"
         }
 
-        let gateway = LocationGatekeeper.shared.getCurrentGatewayInfo()
-        if let mac = gateway.mac {
-            wifiGatewayInfoLabel.stringValue = "目前的路由器 MAC: \(mac) (IP: \(gateway.ip ?? "未知"))"
-        } else {
-            wifiGatewayInfoLabel.stringValue = "目前沒有連上區域網路"
-        }
-        wifiBindGatewayCheckbox.state = (LocationGatekeeper.shared.homeGatewayMAC != nil) ? .on : .off
+        updateGatewayRow()
 
         // GPS 地理圍欄
         geofenceCheckbox.state = LocationGatekeeper.shared.isEnabled ? .on : .off
@@ -368,6 +376,13 @@ extension DashboardWindowController {
         onSettingsChanged?()
     }
 
+    @objc private func handleToggleMatchGateway() {
+        LocationGatekeeper.shared.matchesGateway = (wifiBindGatewayCheckbox.state == .on)
+        updateGatewayRow()  // 不整頁重新載入，正在輸入的 Wi-Fi 名稱才不會消失
+        updatePresenceStatus()
+        onSettingsChanged?()
+    }
+
     /// 以目前連線的 Wi-Fi 直接綁定 (不跳額外視窗，訊息顯示在該列說明)
     @objc private func handleUseCurrentWiFi() {
         wifiHintLabel.textColor = .textSecondary
@@ -380,7 +395,7 @@ extension DashboardWindowController {
                 return
             }
             self.wifiSSIDTextField.stringValue = ssid
-            LocationGatekeeper.shared.setTargetWiFi(ssid: ssid, bindCurrentGateway: self.wifiBindGatewayCheckbox.state == .on)
+            LocationGatekeeper.shared.setTargetWiFi(ssid: ssid)
             self.wifiHintLabel.stringValue = "已綁定目前的 Wi-Fi：\(ssid)"
             self.reloadSettingsValues()
             self.onSettingsChanged?()
@@ -444,8 +459,7 @@ extension DashboardWindowController {
             return
         }
 
-        let bindGateway = (wifiBindGatewayCheckbox.state == .on)
-        LocationGatekeeper.shared.setTargetWiFi(ssid: ssid, bindCurrentGateway: bindGateway)
+        LocationGatekeeper.shared.setTargetWiFi(ssid: ssid)
         reloadSettingsValues()
         onSettingsChanged?()
 

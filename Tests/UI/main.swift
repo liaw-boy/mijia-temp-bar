@@ -34,6 +34,22 @@ check(gatekeeper.homeGatewayMAC == nil && !gatekeeper.isInHomeArea, "在別的�
 CWWiFiClient.currentSSID = "Example-Home"
 gatekeeper.setTargetWiFi(ssid: "Example-Home")
 check(gatekeeper.homeGatewayMAC != nil && gatekeeper.isInHomeArea, "連著指定網路時綁定路由器")
+
+// 關掉「同時比對路由器 MAC」：重新載入設定後仍是關的，且名稱不符就停機；地理圍欄用的路由器不清掉
+dashboard.wifiBindGatewayCheckbox.performClick(nil)
+dashboard.reloadSettingsValues()
+check(dashboard.wifiBindGatewayCheckbox.state == .off, "路由器比對可以關掉")
+CWWiFiClient.currentSSID = "Example-Office"
+gatekeeper.checkCurrentStatus()
+check(!gatekeeper.isInHomeArea && gatekeeper.homeGatewayMAC != nil, "關掉後只看 Wi-Fi 名稱")
+dashboard.wifiBindGatewayCheckbox.performClick(nil)
+check(gatekeeper.isInHomeArea && dashboard.wifiBindGatewayCheckbox.state == .on, "再打開就立刻用路由器判斷")
+dashboard.wifiBindGatewayCheckbox.performClick(nil)
+gatekeeper.homeGatewayMAC = nil
+CWWiFiClient.currentSSID = "Example-Home"
+gatekeeper.setTargetWiFi(ssid: "Example-Home")
+check(gatekeeper.isInHomeArea && gatekeeper.homeGatewayMAC == nil, "關掉時不記住目前的路由器")
+dashboard.wifiBindGatewayCheckbox.performClick(nil)
 gatekeeper.clearWiFiSettings()
 
 // 停機中的說明不能用「正常」的綠色

@@ -23,6 +23,7 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
     private let homeGatewayIPKey = "HomeGatewayIP"
     private let targetSSIDKey = "TargetWiFiSSID"
     private let wifiOnlyEnabledKey = "WiFiOnlyEnabled"
+    private let wifiMatchGatewayKey = "WiFiMatchGateway"
 
     weak var bluetoothManager: BluetoothManager?
     weak var delegate: LocationGatekeeperDelegate?
@@ -55,6 +56,15 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
             } else {
                 UserDefaults.standard.removeObject(forKey: targetSSIDKey)
             }
+            checkCurrentStatus()
+        }
+    }
+
+    /// 指定 Wi-Fi 是否也用路由器 MAC 判斷；另外記，因為 homeGatewayMAC 地理圍欄也在用，不能靠清掉它來關閉
+    var matchesGateway: Bool {
+        get { UserDefaults.standard.object(forKey: wifiMatchGatewayKey) as? Bool ?? true }
+        set {
+            UserDefaults.standard.set(newValue, forKey: wifiMatchGatewayKey)
             checkCurrentStatus()
         }
     }
@@ -241,11 +251,11 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
     }
 
     /// 綁定指定 Wi-Fi SSID
-    func setTargetWiFi(ssid: String, bindCurrentGateway: Bool = true) {
+    func setTargetWiFi(ssid: String) {
         self.targetWiFiSSID = ssid
         // 讀得到 SSID 而且不是指定的那個：人在別的網路，眼前的路由器不能當成家裡的
         let current = CWWiFiClient.shared().interface()?.ssid() ?? ""
-        if bindCurrentGateway, current.isEmpty || current.caseInsensitiveCompare(ssid) == .orderedSame {
+        if matchesGateway, current.isEmpty || current.caseInsensitiveCompare(ssid) == .orderedSame {
             // 同步記下當前閘道 MAC，作為備援硬體特徵 (因應 macOS 隱私防護)
             let gateway = getCurrentGatewayInfo()
             if let mac = gateway.mac {
@@ -269,7 +279,7 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
         if let currentSSID = CWWiFiClient.shared().interface()?.ssid(), !currentSSID.isEmpty {
             if currentSSID.caseInsensitiveCompare(target) == .orderedSame {
                 // 自動學習並更新閘道 MAC (若尚未綁定)
-                if self.homeGatewayMAC == nil, let currentMAC = getCurrentGatewayInfo().mac {
+                if matchesGateway, self.homeGatewayMAC == nil, let currentMAC = getCurrentGatewayInfo().mac {
                     self.homeGatewayMAC = currentMAC
                     mijiaLog("[WiFi] 自動學習並鎖定 Wi-Fi 閘道")
                 }
@@ -278,8 +288,7 @@ final class LocationGatekeeper: NSObject, CLLocationManagerDelegate {
         }
 
         // 檢查 2：若目前網路閘道 MAC 吻合綁定時的路由器硬體 MAC
-        let gateway = getCurrentGatewayInfo()
-        if let homeMAC = homeGatewayMAC, let currentMAC = gateway.mac, homeMAC.caseInsensitiveCompare(currentMAC) == .orderedSame {
+        if matchesGateway, let homeMAC = homeGatewayMAC, let currentMAC = getCurrentGatewayInfo().mac, homeMAC.caseInsensitiveCompare(currentMAC) == .orderedSame {
             return true
         }
 
