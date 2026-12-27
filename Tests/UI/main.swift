@@ -310,6 +310,48 @@ FakeDiscord.held?.respond()
 FakeDiscord.held = nil
 waitUntil { dashboard.discordTestButton.isEnabled }
 check(dashboard.discordRemoveButton.isEnabled && dashboard.discordCaption!.stringValue.contains("已送出"), "「測試」完成後恢復")
+// 定時傳讀數：連接後預設每小時，同一時段每台只傳一次
+let normal = SensorReading(temperature: 23.98, humidity: 52, batteryPercent: 87, voltage: 2.9, rssi: nil, deviceName: a.name, lastUpdated: Date(), mode: "測試")
+func choosePush(_ minutes: Int) {
+    dashboard.discordPushPopUp.selectItem(at: ReadingPushPolicy.intervalMinutes.firstIndex(of: minutes)!)
+    _ = dashboard.discordPushPopUp.sendAction(dashboard.discordPushPopUp.action, to: dashboard.discordPushPopUp.target)
+}
+func requestsAfter(_ work: () -> Void) -> [String] {
+    let before = FakeDiscord.requests.count
+    work()
+    RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+    return FakeDiscord.requests.dropFirst(before).map(\.content)
+}
+check(dashboard.discordPushPopUp.isEnabled && dashboard.discordPushPopUp.titleOfSelectedItem == "每 1 小時", "連接後可選間隔，預設每小時")
+choosePush(720)  // 測試剛好跨過時段的機會最小
+var pushed = requestsAfter { for d in [a, a, b] { NotificationManager.shared.checkReading(normal, deviceID: d.id, deviceName: d.name) } }
+check(pushed.count == 2 && pushed.contains { $0.contains(a.name) && $0.contains("溫度 24.0°C｜濕度 52%｜電量 87%") } && pushed.contains { $0.contains(b.name) }, "每台裝置每個時段傳一次讀數")
+// 不在範圍內：持續 5 分鐘才通知，再連上前只通知一次；連上後馬上繼續傳讀數
+let seen = Date(timeIntervalSince1970: 1_700_000_000)
+func presence(_ uptime: TimeInterval, missing: Bool = true) {
+    NotificationManager.shared.checkPresence(deviceID: a.id, deviceName: a.name, lastSeen: seen, missing: missing, uptime: uptime)
+}
+func readA() { NotificationManager.shared.checkReading(normal, deviceID: a.id, deviceName: a.name) }
+pushed = requestsAfter { presence(0); presence(299); readA(); presence(301); presence(600); presence(601, missing: false); presence(602); presence(901) }
+check(pushed.isEmpty, "偶爾逾時、中間有連上就重新計時")
+FakeDiscord.status = 500
+pushed = requestsAfter { presence(902); presence(903) }
+check(pushed.count == 1, "傳送中不重複通知")
+FakeDiscord.status = 204
+pushed = requestsAfter { presence(1201) }
+check(pushed.isEmpty, "沒送達時隔 5 分鐘再試")
+pushed = requestsAfter { presence(1202) }
+check(pushed.count == 1 && pushed[0].contains("\(a.name) - 不在範圍內") && pushed[0].contains("最後連線時間：<t:1700000000:f>"), "持續連不到時通知，附最後連線時間")
+pushed = requestsAfter { presence(1502); presence(9999) }
+check(pushed.isEmpty, "已送達就不再重複通知")
+pushed = requestsAfter { readA(); readA() }
+check(pushed.count == 1 && pushed[0].contains("溫度 24.0°C"), "回到範圍後馬上傳一次讀數，之後照時段")
+choosePush(0)
+pushed = requestsAfter { presence(20000); presence(20300) }
+check(pushed.isEmpty, "定時傳送關閉時不通知離開範圍")
+UserDefaults.standard.removeObject(forKey: DeviceKeys.discordPushDates)
+pushed = requestsAfter { NotificationManager.shared.checkReading(normal, deviceID: a.id, deviceName: a.name) }
+check(pushed.isEmpty && NotificationManager.shared.discordPushMinutes == 0, "選「關閉」就不傳讀數")
 let low = SensorReading(temperature: 24, humidity: 50, batteryPercent: 10, voltage: 2.5, rssi: nil, deviceName: a.name, lastUpdated: Date(), mode: "測試")
 var sent = FakeDiscord.requests.count
 NotificationManager.shared.checkReading(low, deviceID: a.id, deviceName: a.name)
@@ -324,7 +366,8 @@ dashboard.discordRemoveButton.performClick(nil)
 waitUntil { FakeDiscord.stopped > stoppedBefore }
 check(FakeDiscord.stopped == stoppedBefore + 1, "移除時取消還沒送出的警示")
 FakeDiscord.holds = false
-check(DiscordWebhook.url == nil && !dashboard.discordTestButton.isEnabled, "移除後停用")
+check(DiscordWebhook.url == nil && !dashboard.discordTestButton.isEnabled && !dashboard.discordPushPopUp.isEnabled, "移除後停用")
+choosePush(60)
 sent = FakeDiscord.requests.count
 NotificationManager.shared.checkReading(low, deviceID: b.id, deviceName: b.name)
 RunLoop.main.run(until: Date().addingTimeInterval(0.3))

@@ -119,6 +119,8 @@ enum DeviceKeys {
     static let legacyUnclaimed = "LegacyHistoryUnclaimed"
     static let legacyLowBattery = "LastLowBatteryNotificationDate"
     static let lowBatteryDates = "LowBatteryAlertDates"
+    static let discordPushDates = "DiscordPushDates"
+    static let discordAway = "DiscordAwayDevices"  // 已傳過「不在範圍內」、還沒再連上的裝置
     static let migrationPending = "MigrationPending"  // 上次遷移中途失敗；之後即使已有 Devices 也要再做一次
 }
 

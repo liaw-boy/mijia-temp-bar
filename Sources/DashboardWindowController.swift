@@ -79,6 +79,7 @@ final class DashboardWindowController: NSWindowController {
     var discordTestButton: NSButton!
     var discordRemoveButton: NSButton!
     var discordCaption: NSTextField?
+    var discordPushPopUp: NSPopUpButton!
     var isTestingDiscord = false
     var pasteboard = NSPasteboard.general
 

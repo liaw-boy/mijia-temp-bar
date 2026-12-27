@@ -128,6 +128,16 @@ extension DashboardWindowController {
         discordRemoveButton = button("移除", 56, #selector(handleRemoveDiscordWebhook))
         addRow(to: card, title: "Discord 通知", caption: "", controls: [discordPasteButton, discordTestButton, discordRemoveButton])
         discordCaption = card.lastCaption
+        discordPushPopUp = popUp(110)
+        for minutes in ReadingPushPolicy.intervalMinutes {
+            let title = minutes == 0 ? "關閉" : minutes < 60 ? "每 \(minutes) 分鐘" : "每 \(minutes / 60) 小時"
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.representedObject = minutes
+            discordPushPopUp.menu?.addItem(item)
+        }
+        discordPushPopUp.target = self
+        discordPushPopUp.action = #selector(handleDiscordPushChanged)
+        addRow(to: card, title: "定時傳送溫濕度", caption: "連不到裝置時也會通知一次；頻道成員可能因此看出你何時不在家。", controls: [discordPushPopUp])
         endSection(card, at: &cursor)
 
         // 3. 居家感應
@@ -358,6 +368,8 @@ extension DashboardWindowController {
         discordPasteButton.isEnabled = true
         discordTestButton.isEnabled = connected
         discordRemoveButton.isEnabled = connected
+        discordPushPopUp.isEnabled = connected
+        discordPushPopUp.selectItem(at: ReadingPushPolicy.intervalMinutes.firstIndex(of: NotificationManager.shared.discordPushMinutes) ?? 0)
         discordCaption?.stringValue = connected ? "已連接，上方開啟的警示也會傳到 Discord。" : "在 Discord 頻道設定複製 Webhook 網址，再按「貼上網址」。"
         discordCaption?.textColor = .textSecondary
     }
@@ -615,13 +627,18 @@ extension DashboardWindowController {
         reloadDiscordRow()
     }
 
+    @objc private func handleDiscordPushChanged() {
+        guard let minutes = discordPushPopUp.selectedItem?.representedObject as? Int else { return }
+        NotificationManager.shared.discordPushMinutes = minutes
+    }
+
     /// 測試訊息送達才儲存網址，存下來的一定是能用的
     private func sendDiscordTest(to url: URL) {
         isTestingDiscord = true
         for button in [discordPasteButton, discordTestButton, discordRemoveButton] { button?.isEnabled = false }
         discordCaption?.stringValue = "傳送測試訊息中..."
         discordCaption?.textColor = .textSecondary
-        DiscordWebhook.send(title: "MijiaTempBar 測試訊息", body: "看到這則訊息，代表警示可以傳到這個頻道。", to: url, waitForNetwork: false) { [weak self] failure in
+        DiscordWebhook.send(title: "MijiaTempBar 測試訊息", body: "看到這則訊息，代表通知可以傳到這個頻道。", to: url, waitForNetwork: false) { [weak self] failure in
             if failure == nil { DiscordWebhook.url = url }
             self?.isTestingDiscord = false
             self?.reloadDiscordRow()

@@ -54,6 +54,10 @@ final class StatusBarController: NSObject {
             self?.bluetoothManager.reprobeAll(reason: reason)
         }
 
+        let presence = Timer(timeInterval: 60, repeats: true) { [weak self] _ in self?.checkMissingDevices() }
+        presence.tolerance = 10
+        RunLoop.main.add(presence, forMode: .common)
+
         // 啟動後稍等再檢查新版本，避免與藍牙初始化搶資源
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
             UpdateChecker.shared.checkIfDue { status in
@@ -67,6 +71,15 @@ final class StatusBarController: NSObject {
                 mijiaLog("尚未加入任何裝置，自動開啟搜尋視窗")
                 self.openDeviceSearch()
             }
+        }
+    }
+
+    /// 藍牙不可用或離家停機時，各裝置的狀態不會更新，也算連不到
+    private func checkMissingDevices() {
+        for d in deviceStore.devices {
+            let current = state(for: d.id)
+            NotificationManager.shared.checkPresence(deviceID: d.id, deviceName: d.name, lastSeen: current.reading?.lastUpdated,
+                                                     missing: adapterStatus != nil || current.reachable == false)
         }
     }
 

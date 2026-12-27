@@ -9,6 +9,8 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     private let humidityEnabledKey = "HumidityAlertEnabled"
     private let humidityHighKey = "HumidityHighThreshold"
     private let humidityLowKey = "HumidityLowThreshold"
+    private let discordPushMinutesKey = "DiscordPushMinutes"
+    private var missingSince: [String: TimeInterval] = [:]  // 開機後的秒數，睡眠時不走
     private var humidityMonitors: [String: HumidityMonitor] = [:]
 
     var isHumidityAlertEnabled: Bool {
@@ -38,6 +40,15 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// 定時傳讀數到 Discord 的間隔 (分鐘)，0 = 關閉
+    var discordPushMinutes: Int {
+        get {
+            let saved = UserDefaults.standard.object(forKey: discordPushMinutesKey) as? Int
+            return saved.flatMap { ReadingPushPolicy.intervalMinutes.contains($0) ? $0 : nil } ?? ReadingPushPolicy.defaultMinutes
+        }
+        set { UserDefaults.standard.set(newValue, forKey: discordPushMinutesKey) }
+    }
+
     override init() {
         super.init()
         requestAuthorization()
@@ -53,8 +64,9 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// 依這台裝置的讀數決定是否發出低電量與濕度通知
+    /// 依這台裝置的讀數決定是否發出低電量與濕度通知，以及定時傳到 Discord
     func checkReading(_ reading: SensorReading, deviceID: String, deviceName: String) {
+        pushReading(reading, deviceID: deviceID, deviceName: deviceName)
         checkHumidity(reading, deviceID: deviceID, deviceName: deviceName)
         guard isEnabled else { return }
 
@@ -72,6 +84,45 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         mijiaLog("[Notification] 觸發低電量通知 [\(deviceID)]: \(reading.batteryPercent)%, \(reading.voltage)V")
         send(identifier: "MijiaTempBar.LowBattery.\(deviceID)", title: "\(deviceName) - 低電量提醒",
              subtitle: "CR2032 鈕扣電池電量即將耗盡", body: body)
+    }
+
+    private func pushReading(_ reading: SensorReading, deviceID: String, deviceName: String) {
+        missingSince[deviceID] = nil
+        let returned = awayDevices.contains(deviceID)
+        if returned { awayDevices.removeAll { $0 == deviceID } }
+
+        guard let url = DiscordWebhook.url else { return }
+        var dates = UserDefaults.standard.dictionary(forKey: DeviceKeys.discordPushDates) as? [String: Date] ?? [:]
+        let now = Date()
+        guard ReadingPushPolicy.isDue(last: returned ? nil : dates[deviceID], minutes: discordPushMinutes, now: now) else { return }
+        dates[deviceID] = now
+        UserDefaults.standard.set(dates, forKey: DeviceKeys.discordPushDates)
+        let body = String(format: "溫度 %.1f°C｜濕度 %.0f%%｜電量 %d%%", reading.temperature, reading.humidity, reading.batteryPercent)
+        DiscordWebhook.send(title: deviceName, body: body, to: url, waitForNetwork: true) { failure in
+            mijiaLog("[Notification] Discord 定時讀數: \(failure ?? "已送出")")
+        }
+    }
+
+    /// 定期呼叫。有開定時傳送時，持續連不到才通知，再連上前只通知一次；沒送達就過一陣子重試
+    func checkPresence(deviceID: String, deviceName: String, lastSeen: Date?, missing: Bool,
+                       uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard missing else { missingSince[deviceID] = nil; return }
+        let since = missingSince[deviceID] ?? uptime
+        missingSince[deviceID] = since
+        guard uptime - since >= ReadingPushPolicy.missingGrace,
+              let lastSeen, let url = DiscordWebhook.url, discordPushMinutes > 0, !awayDevices.contains(deviceID) else { return }
+        missingSince[deviceID] = uptime  // 重新計時：傳送中不重複，失敗後隔同樣時間再試
+        let body = "最後連線時間：<t:\(Int(lastSeen.timeIntervalSince1970)):f>\n已不在該範圍，請回到該範圍，將繼續推播。"
+        DiscordWebhook.send(title: "\(deviceName) - 不在範圍內", body: body, to: url, waitForNetwork: false) { [weak self] failure in
+            mijiaLog("[Notification] Discord 不在範圍內: \(failure ?? "已送出")")
+            if failure == nil, DiscordWebhook.url == url { self?.awayDevices.append(deviceID) }
+        }
+    }
+
+    /// 已通知「不在範圍內」、還沒再連上的裝置；存起來，重開 App 才不會重複通知
+    private var awayDevices: [String] {
+        get { UserDefaults.standard.object(forKey: DeviceKeys.discordAway) as? [String] ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: DeviceKeys.discordAway) }
     }
 
     private func checkHumidity(_ reading: SensorReading, deviceID: String, deviceName: String) {

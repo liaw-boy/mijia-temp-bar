@@ -661,6 +661,19 @@ do {
           && DiscordWebhook.failureMessage(status: 429)!.contains("頻繁") && DiscordWebhook.failureMessage(status: 500)!.contains("500"), "狀態碼說明")
 }
 
+// 定時傳讀數：每個時段一次，對齊時鐘
+do {
+    let hour = Date(timeIntervalSince1970: 1_700_000_000 - 1_700_000_000.truncatingRemainder(dividingBy: 3600))
+    func due(_ last: TimeInterval?, _ now: TimeInterval, _ minutes: Int = 60) -> Bool {
+        ReadingPushPolicy.isDue(last: last.map { hour + $0 }, minutes: minutes, now: hour + now)
+    }
+    check(due(nil, 0) && !due(nil, 0, 0) && !due(0, 99_999, 0), "第一筆馬上傳；關閉時不傳")
+    check(!due(1, 3599) && due(3599, 3600), "同一小時只傳一次，跨整點再傳")
+    check(!due(3600 * 24 + 5, 3600 * 24 + 60) && due(3600 * 24 + 5, 60), "時鐘往回調不會停好幾小時")
+    check(due(0, 600, 10) && !due(0, 599, 10), "10 分鐘間隔")
+    check(ReadingPushPolicy.intervalMinutes.contains(ReadingPushPolicy.defaultMinutes), "預設值在選單裡")
+}
+
 try? FileManager.default.removeItem(at: testRoot)
 print("通過 \(passed) 項，失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

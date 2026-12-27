@@ -1,6 +1,6 @@
 import Foundation
 
-/// 把警示另外傳到使用者自己的 Discord 頻道 (頻道 Webhook)。網址等同密碼：不寫進日誌，也不顯示在畫面上
+/// 把警示與定時讀數傳到使用者自己的 Discord 頻道 (頻道 Webhook)。網址等同密碼：不寫進日誌，也不顯示在畫面上
 enum DiscordWebhook {
     private static let urlKey = "DiscordWebhookURL"
     /// 測試時換成不連網的設定
@@ -24,6 +24,8 @@ enum DiscordWebhook {
             if newValue != url {
                 alertSession?.invalidateAndCancel()
                 alertSession = nil
+                UserDefaults.standard.removeObject(forKey: DeviceKeys.discordPushDates)  // 換頻道後馬上傳第一筆讀數
+                UserDefaults.standard.removeObject(forKey: DeviceKeys.discordAway)
             }
             if let newValue { UserDefaults.standard.set(newValue.absoluteString, forKey: urlKey) } else { UserDefaults.standard.removeObject(forKey: urlKey) }
         }

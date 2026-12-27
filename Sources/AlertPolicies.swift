@@ -54,3 +54,17 @@ struct HumidityMonitor {
         return current
     }
 }
+
+/// 定時把目前讀數傳到 Discord：對齊時鐘的固定時段 (例如每個整點)，每台裝置每個時段傳第一筆讀數
+enum ReadingPushPolicy {
+    static let intervalMinutes = [0, 10, 30, 60, 180, 360, 720]  // 0 = 關閉
+    static let defaultMinutes = 60
+    static let missingGrace: TimeInterval = 300  // 偶爾一次逾時很常見，持續連不到這麼久才算不在範圍內
+
+    static func isDue(last: Date?, minutes: Int, now: Date) -> Bool {
+        guard minutes > 0 else { return false }
+        guard let last else { return true }
+        let slot = { (date: Date) in (date.timeIntervalSince1970 / Double(minutes * 60)).rounded(.down) }
+        return slot(now) != slot(last)
+    }
+}
