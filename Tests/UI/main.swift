@@ -262,6 +262,80 @@ let highBefore = NotificationManager.shared.humidityHigh
 enter("5", in: dashboard.humidityHighField)
 check(NotificationManager.shared.humidityHigh == highBefore && dashboard.humidityHighCaption!.stringValue.contains("沒有變更"), "上限低於下限時說明")
 
+// Discord：測試訊息送達才儲存網址，警示會另外傳過去 (用測試專用的剪貼簿，不連網)
+DiscordWebhook.makeConfiguration = {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [FakeDiscord.self]
+    return configuration
+}
+let pasteboard = NSPasteboard(name: NSPasteboard.Name("mijia-tests-\(UUID().uuidString)"))
+dashboard.pasteboard = pasteboard
+func waitUntil(_ done: () -> Bool) {
+    let deadline = Date().addingTimeInterval(10)
+    while !done(), Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+}
+func paste(_ text: String) {
+    pasteboard.clearContents()
+    pasteboard.setString(text, forType: .string)
+    dashboard.discordPasteButton.performClick(nil)
+    waitUntil { dashboard.discordPasteButton.isEnabled }
+}
+let hook = "https://discord.com/api/webhooks/" + "123/fake-token"
+check(!dashboard.discordTestButton.isEnabled && !dashboard.discordRemoveButton.isEnabled, "還沒連接時不能測試或移除")
+paste("https://example.com/api/webhooks/123/x")
+check(FakeDiscord.requests.isEmpty && DiscordWebhook.url == nil && dashboard.discordCaption!.stringValue.contains("沒有變更"), "不是 Discord 網址時不連網也不儲存")
+FakeDiscord.status = 404
+paste(hook)
+check(FakeDiscord.requests.count == 1 && DiscordWebhook.url == nil && dashboard.discordCaption!.stringValue.contains("失效"), "被 Discord 拒絕時不儲存")
+FakeDiscord.status = nil
+paste(hook)
+check(DiscordWebhook.url == nil && dashboard.discordCaption!.stringValue.contains("無法連線"), "斷線時說明")
+FakeDiscord.status = 307
+let beforeRedirect = FakeDiscord.requests.count
+paste(hook)
+check(FakeDiscord.requests.count == beforeRedirect + 1 && DiscordWebhook.url == nil, "不跟隨轉址")
+FakeDiscord.status = 204
+paste(hook)
+check(DiscordWebhook.url?.absoluteString == hook && dashboard.discordRemoveButton.isEnabled, "測試訊息送達後儲存")
+check(FakeDiscord.requests.last.map { $0.url == hook && $0.method == "POST" && $0.content.contains("測試訊息") } == true, "測試訊息的內容")
+check(!descendants(dashboard.settingsContentView).contains { ($0 as? NSTextField)?.stringValue.contains("fake-token") == true }, "畫面不顯示網址")
+FakeDiscord.holds = true
+dashboard.discordTestButton.performClick(nil)
+waitUntil { FakeDiscord.held != nil }
+dashboard.reloadSettingsValues()
+check(!dashboard.discordPasteButton.isEnabled && !dashboard.discordTestButton.isEnabled && !dashboard.discordRemoveButton.isEnabled
+      && dashboard.discordCaption!.stringValue.contains("傳送"), "測試途中重新載入設定，按鈕仍停用")
+FakeDiscord.holds = false
+FakeDiscord.held?.respond()
+FakeDiscord.held = nil
+waitUntil { dashboard.discordTestButton.isEnabled }
+check(dashboard.discordRemoveButton.isEnabled && dashboard.discordCaption!.stringValue.contains("已送出"), "「測試」完成後恢復")
+let low = SensorReading(temperature: 24, humidity: 50, batteryPercent: 10, voltage: 2.5, rssi: nil, deviceName: a.name, lastUpdated: Date(), mode: "測試")
+var sent = FakeDiscord.requests.count
+NotificationManager.shared.checkReading(low, deviceID: a.id, deviceName: a.name)
+waitUntil { FakeDiscord.requests.count > sent }
+check(FakeDiscord.requests.count == sent + 1 && FakeDiscord.requests.last!.content.contains("\(a.name) - 低電量提醒"), "低電量警示傳到 Discord")
+FakeDiscord.holds = true
+NotificationManager.shared.checkReading(low, deviceID: "queued", deviceName: b.name)
+waitUntil { FakeDiscord.held != nil }
+RunLoop.main.run(until: Date().addingTimeInterval(0.1))  // 讓前面請求的結束通知先處理完
+let stoppedBefore = FakeDiscord.stopped
+dashboard.discordRemoveButton.performClick(nil)
+waitUntil { FakeDiscord.stopped > stoppedBefore }
+check(FakeDiscord.stopped == stoppedBefore + 1, "移除時取消還沒送出的警示")
+FakeDiscord.holds = false
+check(DiscordWebhook.url == nil && !dashboard.discordTestButton.isEnabled, "移除後停用")
+sent = FakeDiscord.requests.count
+NotificationManager.shared.checkReading(low, deviceID: b.id, deviceName: b.name)
+RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+check(FakeDiscord.requests.count == sent, "移除後不再傳送")
+pasteboard.releaseGlobally()
+if let path = ProcessInfo.processInfo.environment["SETTINGS_PNG"], let view = dashboard.settingsContentView,
+   let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+    view.cacheDisplay(in: view.bounds, to: image)
+    try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+}
+
 check(dashboard.selectedDeviceID == b.id && !dashboard.exportButton.isEnabled && dashboard.refreshButton.toolTip != nil,
       "沒有紀錄時不能匯出；不能手動更新時說明原因")
 

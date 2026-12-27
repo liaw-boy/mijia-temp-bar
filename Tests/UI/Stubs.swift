@@ -21,6 +21,54 @@ final class NSAlert {
     }
 }
 
+/// 備用通知：測試不跳真的通知
+final class NSAppleScript {
+    init?(source: String) {}
+    func executeAndReturnError(_ error: inout NSDictionary?) {}
+}
+
+/// 代替 Discord 回應：記下請求，不連網。status 為 nil 時模擬斷線
+final class FakeDiscord: URLProtocol {
+    static var status: Int? = 204
+    static var holds = false            // 先不回應，模擬傳送中
+    static var held: FakeDiscord?
+    static var stopped = 0
+    static var requests: [(url: String, method: String, content: String)] = []
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        var body = Data()
+        if let stream = request.httpBodyStream {
+            stream.open()
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while case let n = stream.read(&buffer, maxLength: buffer.count), n > 0 { body.append(contentsOf: buffer[0..<n]) }
+            stream.close()
+        }
+        let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+        let entry = (request.url!.absoluteString, request.httpMethod ?? "", json?["content"] as? String ?? "")
+        let hold = DispatchQueue.main.sync { () -> Bool in
+            FakeDiscord.requests.append(entry)
+            if FakeDiscord.holds { FakeDiscord.held = self }
+            return FakeDiscord.holds
+        }
+        if !hold { respond() }
+    }
+    func respond() {
+        guard let status = FakeDiscord.status else {
+            client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            return
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        if status == 307 {
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: URL(string: "https://example.com/elsewhere")!), redirectResponse: response)
+        } else {
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() { DispatchQueue.main.async { FakeDiscord.stopped += 1 } }
+}
+
 final class CLLocationManager {
     weak var delegate: CLLocationManagerDelegate?
     var desiredAccuracy = 0.0

@@ -92,6 +92,11 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func send(identifier: String, title: String, subtitle: String, body: String) {
+        if let url = DiscordWebhook.url {
+            DiscordWebhook.send(title: title, body: body, to: url, waitForNetwork: true) { failure in
+                mijiaLog("[Notification] Discord: \(failure ?? "已送出")")
+            }
+        }
         if Bundle.main.bundleIdentifier != nil {
             let content = UNMutableNotificationContent()
             content.title = title

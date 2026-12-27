@@ -641,6 +641,26 @@ do {
     check(false, "CSV 匯出失敗：\(error)")
 }
 
+// Discord：只送到 Discord 的 Webhook 網址 (以下網址都是虛構的)
+do {
+    let good = "https://discord.com/api/webhooks/" + "123/fake-token_1"
+    for text in [good, " \(good)\n", "\(good)/", good.replacingOccurrences(of: "discord.com", with: "ptb.discord.com"),
+                 good.replacingOccurrences(of: "discord.com/api", with: "discordapp.com/api/v10")] {
+        check(DiscordWebhook.parse(text)?.absoluteString == good, "接受並統一格式：\(text)")
+    }
+    for text in ["", "https", good.replacingOccurrences(of: "https", with: "http"), good.replacingOccurrences(of: ".com", with: ".com.evil.test"),
+                 good.replacingOccurrences(of: "discord.com", with: "discord.com@evil.test"), good.replacingOccurrences(of: "discord.com", with: "evil-discord.com"),
+                 good.replacingOccurrences(of: ".com", with: ".com:8443"), "https://discord.com/api/webhooks/123", good + "/../../x", good + "?a=b", good + "\n" + good] {
+        check(DiscordWebhook.parse(text) == nil, "拒絕：\(text)")
+    }
+    let payload = DiscordWebhook.payload(title: String(repeating: "@everyone", count: 500), body: "內容", date: Date(timeIntervalSince1970: 1_700_000_000))
+    let content = payload["content"] as? String ?? ""
+    check(content.count <= 2000 && content.hasSuffix("<t:1700000000:f>"), "過長的內容會截短，時間保留")
+    check((payload["allowed_mentions"] as? [String: [String]]) == ["parse": []], "不會標記任何人")
+    check(DiscordWebhook.failureMessage(status: 204) == nil && DiscordWebhook.failureMessage(status: 404)!.contains("失效")
+          && DiscordWebhook.failureMessage(status: 429)!.contains("頻繁") && DiscordWebhook.failureMessage(status: 500)!.contains("500"), "狀態碼說明")
+}
+
 try? FileManager.default.removeItem(at: testRoot)
 print("通過 \(passed) 項，失敗 \(failures) 項")
 exit(failures == 0 ? 0 : 1)

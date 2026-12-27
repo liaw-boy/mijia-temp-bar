@@ -75,6 +75,12 @@ final class DashboardWindowController: NSWindowController {
     var humidityLowField: NSTextField!
     var humidityHighCaption: NSTextField?
     var humidityLowCaption: NSTextField?
+    var discordPasteButton: NSButton!
+    var discordTestButton: NSButton!
+    var discordRemoveButton: NSButton!
+    var discordCaption: NSTextField?
+    var isTestingDiscord = false
+    var pasteboard = NSPasteboard.general
 
     // 4. 裝置與登入時自動啟動 (設定分頁)
     var deviceCard: SettingsSection?

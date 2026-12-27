@@ -1,620 +1,626 @@
 {
   ".github/dependabot.yml": {
-    "mtime": 1798014608.3501515,
-    "seen": 1798093224.778837,
+    "mtime": 1796616215.699502,
+    "seen": 1798094061.60604,
     "ast_hash": "d8278b1f2c297a401a0aaea7cf4400ca",
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1798085253.139331,
-    "seen": 1798093224.778848,
+    "mtime": 1798037789.0122023,
+    "seen": 1798094061.6060429,
     "ast_hash": "323e540f7fe5e666906c55549400cc94",
     "semantic_hash": ""
   },
   "Sources/AdvertisementParser.swift": {
-    "mtime": 1798088202.495635,
-    "seen": 1798093224.778852,
+    "mtime": 1798094060.3184953,
+    "seen": 1798094061.606045,
     "ast_hash": "0efbcffedf962ed97f151f819bec9dea",
     "semantic_hash": ""
   },
   "Sources/AlertPolicies.swift": {
-    "mtime": 1798088202.495252,
-    "seen": 1798093224.778854,
+    "mtime": 1798094060.3188472,
+    "seen": 1798094061.606046,
     "ast_hash": "efc135501c8742613f366e737910c371",
     "semantic_hash": ""
   },
   "Sources/Backoff.swift": {
-    "mtime": 1798085253.1403787,
-    "seen": 1798093224.778857,
+    "mtime": 1798094060.3190846,
+    "seen": 1798094061.606047,
     "ast_hash": "aa4deb7af1b3822a6487029ab9c9c3fb",
     "semantic_hash": ""
   },
   "Sources/BluetoothManager.swift": {
-    "mtime": 1798088202.4961753,
-    "seen": 1798093224.778859,
+    "mtime": 1798094060.3195167,
+    "seen": 1798094061.606048,
     "ast_hash": "91d06eefc8699d5636ccaedcc36d2465",
     "semantic_hash": ""
   },
   "Sources/ChartView.swift": {
-    "mtime": 1798085253.1412878,
-    "seen": 1798093224.7788641,
+    "mtime": 1798094060.32014,
+    "seen": 1798094061.606049,
     "ast_hash": "7ea70b08479f3abfb462a582023cb4b4",
     "semantic_hash": ""
   },
   "Sources/DashboardSettingsPane.swift": {
-    "mtime": 1798088071.5489068,
-    "seen": 1798093224.7788649,
-    "ast_hash": "54c029e2a664ec8578ec6fb6e2329cf3",
+    "mtime": 1798344444.9046392,
+    "seen": 1798344500.9913468,
+    "ast_hash": "21648a6c26f506d3997bb4a400e94e7f",
     "semantic_hash": ""
   },
   "Sources/DashboardWindowController.swift": {
-    "mtime": 1798092265.4245813,
-    "seen": 1798093224.778867,
-    "ast_hash": "130a649af9a8a7c497841030933f3914",
+    "mtime": 1798344444.9042714,
+    "seen": 1798344500.991348,
+    "ast_hash": "544f7304deab26380bb60155c003141f",
     "semantic_hash": ""
   },
   "Sources/DeviceDiscovery.swift": {
-    "mtime": 1798088202.495888,
-    "seen": 1798093224.778869,
+    "mtime": 1798094060.3209555,
+    "seen": 1798094061.606051,
     "ast_hash": "c748bde28f2bb7ed506e10420d9f20e8",
     "semantic_hash": ""
   },
   "Sources/DeviceHistory.swift": {
-    "mtime": 1798085253.1423125,
-    "seen": 1798093224.778871,
+    "mtime": 1798094060.32127,
+    "seen": 1798094061.6060522,
     "ast_hash": "de4a472453d570d8d1fe396774f1a96d",
     "semantic_hash": ""
   },
   "Sources/DeviceMenuBuilder.swift": {
-    "mtime": 1798014608.355494,
-    "seen": 1798093224.7788732,
+    "mtime": 1794733882.000279,
+    "seen": 1798094061.6060522,
     "ast_hash": "a9de5e5b68ba05027b53368f7927cd40",
     "semantic_hash": ""
   },
   "Sources/DeviceSearchWindowController.swift": {
-    "mtime": 1798037583.7636666,
-    "seen": 1798093224.7788749,
+    "mtime": 1798094060.3217769,
+    "seen": 1798094061.606053,
     "ast_hash": "ed937de055072c2212d688d9f0473884",
     "semantic_hash": ""
   },
   "Sources/DeviceStore.swift": {
-    "mtime": 1798014608.3558419,
-    "seen": 1798093224.778877,
+    "mtime": 1794730978.5984216,
+    "seen": 1798094061.6060538,
     "ast_hash": "25a0784ff569c6e78752c317cd21252b",
     "semantic_hash": ""
   },
   "Sources/DeviceView.swift": {
-    "mtime": 1798016665.8822668,
-    "seen": 1798093224.778879,
+    "mtime": 1798094060.3222895,
+    "seen": 1798094061.6060538,
     "ast_hash": "312ffd1cf53addfadee052d8c6cb8725",
     "semantic_hash": ""
   },
   "Sources/HistoryManager.swift": {
-    "mtime": 1798088202.4943588,
-    "seen": 1798093224.778881,
+    "mtime": 1798094060.3226798,
+    "seen": 1798094061.606055,
     "ast_hash": "8feea5d0bcac410179bc6c5f2ce03cc3",
     "semantic_hash": ""
   },
   "Sources/LocationGatekeeper.swift": {
-    "mtime": 1798092265.423674,
-    "seen": 1798093224.778883,
+    "mtime": 1798094060.3238854,
+    "seen": 1798094061.606056,
     "ast_hash": "233fa18b2ceb04df1ab10137d24de6b5",
     "semantic_hash": ""
   },
   "Sources/Logger.swift": {
-    "mtime": 1798014608.356646,
-    "seen": 1798093224.7788842,
+    "mtime": 1793198739.7433677,
+    "seen": 1798094061.606057,
     "ast_hash": "2a92326affe024e213eabfeb88e00aca",
     "semantic_hash": ""
   },
   "Sources/LoginItemManager.swift": {
-    "mtime": 1798014608.3568158,
-    "seen": 1798093224.7788868,
+    "mtime": 1794730741.2217822,
+    "seen": 1798094061.606057,
     "ast_hash": "d6ef3696709c201301ce505ed6ec215e",
     "semantic_hash": ""
   },
   "Sources/Migration.swift": {
-    "mtime": 1798014608.35724,
-    "seen": 1798093224.778891,
+    "mtime": 1794730741.2219048,
+    "seen": 1798094061.606059,
     "ast_hash": "da42e93a762f6c0b83a64d11fd3672b5",
     "semantic_hash": ""
   },
   "Sources/NetworkSignature.swift": {
-    "mtime": 1798092265.4229715,
-    "seen": 1798093224.7788951,
+    "mtime": 1798094060.3252277,
+    "seen": 1798094061.60606,
     "ast_hash": "7f164c4914a64b9a6f28db93ad05c0f5",
     "semantic_hash": ""
   },
   "Sources/NotificationManager.swift": {
-    "mtime": 1798037582.2259936,
-    "seen": 1798093224.7788968,
-    "ast_hash": "2c20c2d54ada01ca42fb5f893d668e34",
+    "mtime": 1798344225.4309473,
+    "seen": 1798344500.9913611,
+    "ast_hash": "7d8347fb8ffe0937313fbd2df7e392d6",
     "semantic_hash": ""
   },
   "Sources/ReprobeTriggers.swift": {
-    "mtime": 1798088071.5481458,
-    "seen": 1798093224.778899,
+    "mtime": 1798094060.3255057,
+    "seen": 1798094061.606061,
     "ast_hash": "b302f4b384795d3bb56962a2b5e54495",
     "semantic_hash": ""
   },
   "Sources/SensorModels.swift": {
-    "mtime": 1798014608.357829,
-    "seen": 1798093224.778901,
+    "mtime": 1798010209.5881329,
+    "seen": 1798094061.6060622,
     "ast_hash": "9797240ee0ef2c19cc34e91b030a4e44",
     "semantic_hash": ""
   },
   "Sources/SingleInstance.swift": {
-    "mtime": 1798014608.3579223,
-    "seen": 1798093224.778902,
+    "mtime": 1794730741.2228336,
+    "seen": 1798094061.6060631,
     "ast_hash": "afe321d1553e67a6009032c651292c2a",
     "semantic_hash": ""
   },
   "Sources/StatusBarController.swift": {
-    "mtime": 1798092265.424208,
-    "seen": 1798093224.778904,
+    "mtime": 1798094060.3258612,
+    "seen": 1798094061.6060631,
     "ast_hash": "ab1e4fa91f0dccc36416b6d3a462869d",
     "semantic_hash": ""
   },
   "Sources/StatusFile.swift": {
-    "mtime": 1798014608.3583276,
-    "seen": 1798093224.778906,
+    "mtime": 1794730741.2232842,
+    "seen": 1798094061.606064,
     "ast_hash": "ddf16631dbf74073a19deb55442dd989",
     "semantic_hash": ""
   },
   "Sources/StatusItemRenderer.swift": {
-    "mtime": 1798038188.7910573,
-    "seen": 1798093224.778908,
+    "mtime": 1798094060.3259935,
+    "seen": 1798094061.6060648,
     "ast_hash": "93c2046136a5b763bd5aa5646b191b76",
     "semantic_hash": ""
   },
   "Sources/UpdateChecker.swift": {
-    "mtime": 1798014608.3588984,
-    "seen": 1798093224.77891,
+    "mtime": 1794731686.7911472,
+    "seen": 1798094061.6060648,
     "ast_hash": "4eec689d66e0211153462069f3c3c5ba",
     "semantic_hash": ""
   },
   "Sources/main.swift": {
-    "mtime": 1798085253.1431103,
-    "seen": 1798093224.7789109,
+    "mtime": 1798094060.326111,
+    "seen": 1798094061.606066,
     "ast_hash": "57ed65fc3f6dd90f90952a3f2a967d69",
     "semantic_hash": ""
   },
   "Tests/Stubs.swift": {
-    "mtime": 1798014608.3591962,
-    "seen": 1798093224.778921,
+    "mtime": 1794730741.2237368,
+    "seen": 1798094061.6060731,
     "ast_hash": "1861cfa2d4b1dcaf11df8bf34aab7023",
     "semantic_hash": ""
   },
   "Tests/main.swift": {
-    "mtime": 1798092265.4233904,
-    "seen": 1798093224.7789261,
-    "ast_hash": "5200427f14a1de9f36703fabf36a24d7",
+    "mtime": 1798344225.4324555,
+    "seen": 1798344500.991373,
+    "ast_hash": "8f5ab03bdcbf818dd25081e98ffdab5d",
     "semantic_hash": ""
   },
   "bundle.sh": {
-    "mtime": 1798085253.1445837,
-    "seen": 1798093224.778928,
+    "mtime": 1798038133.9122896,
+    "seen": 1798094061.6060748,
     "ast_hash": "9e55665bcf195e8b3e535d58ea7f5dc6",
     "semantic_hash": ""
   },
   "generate_icon.swift": {
-    "mtime": 1798037581.94603,
-    "seen": 1798093224.77893,
+    "mtime": 1798094060.3281698,
+    "seen": 1798094061.606076,
     "ast_hash": "43367c82fd4827a6f7a212b34260e071",
     "semantic_hash": ""
   },
   "linux/install.sh": {
-    "mtime": 1798014608.3675287,
-    "seen": 1798093224.7789319,
+    "mtime": 1793263876.2800853,
+    "seen": 1798094061.606077,
     "ast_hash": "18cf2720c526b528947e30ea0c3bc850",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/__init__.py": {
-    "mtime": 1798014608.3680196,
-    "seen": 1798093224.778934,
+    "mtime": 1797922596.4787185,
+    "seen": 1798094061.606077,
     "ast_hash": "460b30f35d4df227f893518d4b78970a",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/__main__.py": {
-    "mtime": 1798014608.368117,
-    "seen": 1798093224.7789361,
+    "mtime": 1793105497.7007663,
+    "seen": 1798094061.606078,
     "ast_hash": "1727d60b42eddf14b1b368afcfa78040",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/app.py": {
-    "mtime": 1798014608.3682506,
-    "seen": 1798093224.778938,
+    "mtime": 1793105497.7008846,
+    "seen": 1798094061.6060789,
     "ast_hash": "1f514457687a2feb9e9362f649a32878",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/autostart.py": {
-    "mtime": 1798014608.368499,
-    "seen": 1798093224.77894,
+    "mtime": 1793105497.7009985,
+    "seen": 1798094061.60608,
     "ast_hash": "a386ddd088f52fff3e135fdc5d4fcc0b",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/backoff.py": {
-    "mtime": 1798014608.368796,
-    "seen": 1798093224.7789419,
+    "mtime": 1793194434.9028177,
+    "seen": 1798094061.60608,
     "ast_hash": "88e76834ce99bc06dd90721441594dee",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/bluetooth.py": {
-    "mtime": 1798088339.3632116,
-    "seen": 1798093224.778944,
+    "mtime": 1798094060.3362777,
+    "seen": 1798094061.606081,
     "ast_hash": "d7b5ab22a67e6f64a3037c35790a82d4",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/chart.py": {
-    "mtime": 1798014608.3692198,
-    "seen": 1798093224.778945,
+    "mtime": 1797915578.3459263,
+    "seen": 1798094061.606082,
     "ast_hash": "040797684e2413fbe22f3928c687e87a",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/dashboard.py": {
-    "mtime": 1798092265.421576,
-    "seen": 1798093224.778949,
+    "mtime": 1798094060.3371236,
+    "seen": 1798094061.6060832,
     "ast_hash": "66bd8068d8b65317a4cc2a840493cbe4",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/device_dialogs.py": {
-    "mtime": 1798014608.369971,
-    "seen": 1798093224.778951,
+    "mtime": 1794730741.2255025,
+    "seen": 1798094061.6060832,
     "ast_hash": "d3d1d44f197d53e78f6c8461bbcbe830",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/device_history.py": {
-    "mtime": 1798088339.3609054,
-    "seen": 1798093224.778953,
+    "mtime": 1798094060.3372662,
+    "seen": 1798094061.606084,
     "ast_hash": "eafbf11c278284b0ea391e7631fd497f",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/device_menu.py": {
-    "mtime": 1798014608.370377,
-    "seen": 1798093224.778955,
+    "mtime": 1794730741.2256265,
+    "seen": 1798094061.606085,
     "ast_hash": "a94642814f2ed564f2a6be57e014f054",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/device_state.py": {
-    "mtime": 1798014608.3704922,
-    "seen": 1798093224.7789571,
+    "mtime": 1794730741.2257185,
+    "seen": 1798094061.606085,
     "ast_hash": "6d02980baf74b3e62acde2291ab703a9",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/device_view.py": {
-    "mtime": 1798014608.370603,
-    "seen": 1798093224.778958,
+    "mtime": 1794745724.8856826,
+    "seen": 1798094061.6060858,
     "ast_hash": "e88bdd8035f7e03174c01539436ebb3b",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/devices.py": {
-    "mtime": 1798092265.4211655,
-    "seen": 1798093224.77896,
+    "mtime": 1798094060.337557,
+    "seen": 1798094061.606087,
     "ast_hash": "a2651e40d95dc3ba0634cc242beedde7",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/discovery.py": {
-    "mtime": 1798088339.3623683,
-    "seen": 1798093224.778962,
+    "mtime": 1798094060.3378415,
+    "seen": 1798094061.606087,
     "ast_hash": "fed3ecdd80edc2b394b66bb1921e2d63",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/history.py": {
-    "mtime": 1798088339.360423,
-    "seen": 1798093224.778964,
+    "mtime": 1798094060.337968,
+    "seen": 1798094061.606088,
     "ast_hash": "30a9612db4685c15b034143900fced34",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/icons.py": {
-    "mtime": 1798037582.4394581,
-    "seen": 1798093224.778965,
+    "mtime": 1798094060.338586,
+    "seen": 1798094061.6060889,
     "ast_hash": "c0a5c12e3bc6f19b9fa3e406ae8f89c4",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/logger.py": {
-    "mtime": 1798088339.3601546,
-    "seen": 1798093224.7789671,
+    "mtime": 1798094060.3387957,
+    "seen": 1798094061.6060889,
     "ast_hash": "6f386a9e73829e2f0bdbd3e1a46b7654",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/network_signature.py": {
-    "mtime": 1798014608.371884,
-    "seen": 1798093224.778969,
+    "mtime": 1794730741.2264478,
+    "seen": 1798094061.60609,
     "ast_hash": "d198b7e23bf137a2ac4699a39ed1155e",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/notifications.py": {
-    "mtime": 1798088339.3617496,
-    "seen": 1798093224.778971,
+    "mtime": 1798094060.338936,
+    "seen": 1798094061.60609,
     "ast_hash": "477b3fe1b03097c1ded2c9b0019c7317",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/options.py": {
-    "mtime": 1798014608.372077,
-    "seen": 1798093224.7789729,
+    "mtime": 1793243037.765504,
+    "seen": 1798094061.606091,
     "ast_hash": "dd32ce5a637149b5605c4fc6027b50a3",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/parsers.py": {
-    "mtime": 1798088339.3620472,
-    "seen": 1798093224.778974,
+    "mtime": 1798094060.339164,
+    "seen": 1798094061.606092,
     "ast_hash": "0d72c61be0ede8df9f5cfb0bbeaa8954",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/presence.py": {
-    "mtime": 1798014608.3724365,
-    "seen": 1798093224.778976,
+    "mtime": 1794730741.226916,
+    "seen": 1798094061.606092,
     "ast_hash": "004a364a50b0fccc2c1e0ae6b554603c",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/scheduler.py": {
-    "mtime": 1798015506.3179998,
-    "seen": 1798093224.778977,
+    "mtime": 1798094060.3394365,
+    "seen": 1798094061.6060932,
     "ast_hash": "fd4c41fff4d6ebb2bd17bd5fcc263b45",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/settings.py": {
-    "mtime": 1798092265.4218464,
-    "seen": 1798093224.778979,
+    "mtime": 1798094060.3401084,
+    "seen": 1798094061.6060941,
     "ast_hash": "9bb84a6d6855e8cbe796c3d1a1a65d7a",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/settings_devices.py": {
-    "mtime": 1798014608.3727207,
-    "seen": 1798093224.7789812,
+    "mtime": 1794745724.885338,
+    "seen": 1798094061.6060941,
     "ast_hash": "567c02adb5175cd4cef0e9f557572bb4",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/status_bar.py": {
-    "mtime": 1798088339.3614314,
-    "seen": 1798093224.7789829,
+    "mtime": 1798094060.3402634,
+    "seen": 1798094061.606095,
     "ast_hash": "1b67b7a18b921788b9439ce223af5e4e",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/status_file.py": {
-    "mtime": 1798014608.3729682,
-    "seen": 1798093224.7789838,
+    "mtime": 1794730741.2278426,
+    "seen": 1798094061.606095,
     "ast_hash": "2e6d5f6c12bcf4aa0cbe31cec220c16a",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/update_check.py": {
-    "mtime": 1798014608.3730645,
-    "seen": 1798093224.778986,
+    "mtime": 1794731686.7904265,
+    "seen": 1798094061.6060958,
     "ast_hash": "6bf3980d6f68a049d31dcb196d000466",
     "semantic_hash": ""
   },
   "linux/tests/__init__.py": {
-    "mtime": 1798014608.3748803,
-    "seen": 1798093224.7789881,
+    "mtime": 1793105497.7033021,
+    "seen": 1798094061.606097,
     "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
     "semantic_hash": ""
   },
   "linux/tests/test_device_history.py": {
-    "mtime": 1798088374.2536438,
-    "seen": 1798093224.7789922,
+    "mtime": 1798094060.340546,
+    "seen": 1798094061.606098,
     "ast_hash": "154d7536330c460a76c4cfb907d3c5d1",
     "semantic_hash": ""
   },
   "linux/tests/test_devices.py": {
-    "mtime": 1798092265.4221773,
-    "seen": 1798093224.778993,
+    "mtime": 1798094060.3406994,
+    "seen": 1798094061.606099,
     "ast_hash": "86d8ac09b5ec26be4675348ea3ca85cd",
     "semantic_hash": ""
   },
   "linux/tests/test_discovery.py": {
-    "mtime": 1798088374.2543075,
-    "seen": 1798093224.778995,
+    "mtime": 1798094060.3409386,
+    "seen": 1798094061.606099,
     "ast_hash": "ff2ff11d23e024de5a148867c506914b",
     "semantic_hash": ""
   },
   "linux/tests/test_history.py": {
-    "mtime": 1798088374.2534165,
-    "seen": 1798093224.778997,
+    "mtime": 1798094060.3411405,
+    "seen": 1798094061.6061,
     "ast_hash": "e092e3422e49aa968398b1750c826913",
     "semantic_hash": ""
   },
   "linux/tests/test_migration.py": {
-    "mtime": 1798014608.3761559,
-    "seen": 1798093224.779001,
+    "mtime": 1796616426.397593,
+    "seen": 1798094061.606101,
     "ast_hash": "cf99b55e2337469975ce07eff52b00c4",
     "semantic_hash": ""
   },
   "linux/tests/test_network_signature.py": {
-    "mtime": 1798014608.3763,
-    "seen": 1798093224.779003,
+    "mtime": 1794730741.2286391,
+    "seen": 1798094061.606102,
     "ast_hash": "3df029e2dfe2b07cac325e4bc25df119",
     "semantic_hash": ""
   },
   "linux/tests/test_options_and_device.py": {
-    "mtime": 1798014608.376393,
-    "seen": 1798093224.7790039,
+    "mtime": 1793237381.664653,
+    "seen": 1798094061.606102,
     "ast_hash": "a0b621bb1879baad72baaaea3fa716ce",
     "semantic_hash": ""
   },
   "linux/tests/test_parsers.py": {
-    "mtime": 1798088374.254084,
-    "seen": 1798093224.779006,
+    "mtime": 1798094060.3413384,
+    "seen": 1798094061.606103,
     "ast_hash": "b36fdce43a8d172425dd72f91ed3c3bb",
     "semantic_hash": ""
   },
   "linux/tests/test_policies.py": {
-    "mtime": 1798088374.2538686,
-    "seen": 1798093224.779008,
+    "mtime": 1798094060.3414738,
+    "seen": 1798094061.6061041,
     "ast_hash": "d83babff06d7ae471b97b470f5d848cc",
     "semantic_hash": ""
   },
   "linux/tests/test_scheduler.py": {
-    "mtime": 1798015487.7092578,
-    "seen": 1798093224.7790122,
+    "mtime": 1798094060.3420317,
+    "seen": 1798094061.606105,
     "ast_hash": "d92071155cdbfe0d3ac72489a2555e32",
     "semantic_hash": ""
   },
   "linux/tests/test_status_file.py": {
-    "mtime": 1798014608.3773625,
-    "seen": 1798093224.779016,
+    "mtime": 1796616426.399155,
+    "seen": 1798094061.606106,
     "ast_hash": "05819fa418516e93170fa9b616ca5217",
     "semantic_hash": ""
   },
   "linux/tests/test_update_check.py": {
-    "mtime": 1798014608.3774521,
-    "seen": 1798093224.779018,
+    "mtime": 1794731686.790788,
+    "seen": 1798094061.606107,
     "ast_hash": "4f0b8956665cdab79da71ddf5320169d",
     "semantic_hash": ""
   },
   "linux/uninstall.sh": {
-    "mtime": 1798014608.377545,
-    "seen": 1798093224.77902,
+    "mtime": 1793105497.703737,
+    "seen": 1798094061.606108,
     "ast_hash": "06757774c9da3214d7528703c5a0c1d1",
     "semantic_hash": ""
   },
   "test_mac.sh": {
-    "mtime": 1798088144.505646,
-    "seen": 1798093224.779022,
-    "ast_hash": "b34b500c49c9cbe2ae33113b9da260aa",
+    "mtime": 1798344225.4303615,
+    "seen": 1798344500.991412,
+    "ast_hash": "04b1165b1358d87574e716ed7441a164",
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1798014608.3508105,
-    "seen": 1798093224.779024,
+    "mtime": 1796289658.581338,
+    "seen": 1798094061.606109,
     "ast_hash": "d9c25589b6fa2fc136d7abcd681b8cb4",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798092265.4260283,
-    "seen": 1798093224.779028,
-    "ast_hash": "8fdeb660b19a9a948f066f60acd7b588",
+    "mtime": 1798094373.8684936,
+    "seen": 1798094374.75951,
+    "ast_hash": "52b44e30f0eca781c4454dfc7987d3ae",
     "semantic_hash": ""
   },
   "linux/README.md": {
-    "mtime": 1798092265.4264805,
-    "seen": 1798093224.779029,
+    "mtime": 1798094060.3352864,
+    "seen": 1798094061.606111,
     "ast_hash": "91ab5e4364a4fdc01509cf7474457306",
     "semantic_hash": ""
   },
   "linux/requirements.txt": {
-    "mtime": 1798014608.3731604,
-    "seen": 1798093224.779031,
+    "mtime": 1793105497.7024267,
+    "seen": 1798094061.606112,
     "ast_hash": "1578c46c67a55f508c9b1a400b7a820a",
     "semantic_hash": ""
   },
   "linux/screenshots/dashboard.png": {
-    "mtime": 1798014608.373934,
-    "seen": 1798093224.7790332,
+    "mtime": 1797915758.99253,
+    "seen": 1798094061.606112,
     "ast_hash": "cf150be415c68390f1d0b098ac9e61b6",
     "semantic_hash": ""
   },
   "linux/screenshots/settings.png": {
-    "mtime": 1798014608.3744392,
-    "seen": 1798093224.7790349,
+    "mtime": 1797915758.997465,
+    "seen": 1798094061.606113,
     "ast_hash": "b95984d6c6e58d412c6b36fb4d49801d",
     "semantic_hash": ""
   },
   "linux/screenshots/tray-styles.png": {
-    "mtime": 1798014608.3747628,
-    "seen": 1798093224.7790358,
+    "mtime": 1793105497.7032027,
+    "seen": 1798094061.6061141,
     "ast_hash": "cf64cb1e6d358a57858090f4756cef6e",
     "semantic_hash": ""
   },
   "screenshots/macos-dashboard.png": {
-    "mtime": 1798014608.3788807,
-    "seen": 1798093224.779038,
+    "mtime": 1797917426.96058,
+    "seen": 1798094061.6061141,
     "ast_hash": "b94ff5b11350600d8b5c14e32ec81861",
     "semantic_hash": ""
   },
   "screenshots/macos-settings.png": {
-    "mtime": 1798014608.3802657,
-    "seen": 1798093224.77904,
+    "mtime": 1797917426.9724336,
+    "seen": 1798094061.606115,
     "ast_hash": "ce48c457fd37e4cd598d9712cb2c7159",
     "semantic_hash": ""
   },
   "linux/tests/test_retention_race.py": {
-    "mtime": 1798088374.2532973,
-    "seen": 1798093224.77901,
+    "mtime": 1798094060.3416572,
+    "seen": 1798094061.6061041,
     "ast_hash": "e6328a5b18a556b63d9398c95cf9a34a",
     "semantic_hash": ""
   },
   "Sources/ChartSampling.swift": {
-    "mtime": 1798085253.141076,
-    "seen": 1798093224.778862,
+    "mtime": 1798037011.0931213,
+    "seen": 1798094061.606048,
     "ast_hash": "265733cd7d06346621152b5fa65a4e05",
     "semantic_hash": ""
   },
   "linux/mijia_temp_bar/chart_sampling.py": {
-    "mtime": 1798014608.369473,
-    "seen": 1798093224.778947,
+    "mtime": 1797915373.6510963,
+    "seen": 1798094061.606082,
     "ast_hash": "7ce02e3f215f0a93fd263822d4b221ea",
     "semantic_hash": ""
   },
   "linux/tests/test_chart_sampling.py": {
-    "mtime": 1798014608.3752258,
-    "seen": 1798093224.77899,
+    "mtime": 1797915373.6512837,
+    "seen": 1798094061.606097,
     "ast_hash": "0c6ef7a9da7d6e91c34d6596eac625e6",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1798014608.351129,
-    "seen": 1798093224.779026,
+    "mtime": 1797915214.9479592,
+    "seen": 1798094061.6061099,
     "ast_hash": "445fa0d5408ab5a4ed2beaef5aa6848a",
     "semantic_hash": ""
   },
   "Sources/MetricTrackView.swift": {
-    "mtime": 1798016665.8816357,
-    "seen": 1798093224.778889,
+    "mtime": 1798094060.3249807,
+    "seen": 1798094061.606058,
     "ast_hash": "93e8fb09d3cd6024a9f2b7190192406a",
     "semantic_hash": ""
   },
   "Sources/Motion.swift": {
-    "mtime": 1798036095.7715294,
-    "seen": 1798093224.778893,
+    "mtime": 1798094060.3250625,
+    "seen": 1798094061.606059,
     "ast_hash": "0d1f5e9813cba38f6d51f09e39cb6c2c",
     "semantic_hash": ""
   },
   "Tests/Bluetooth/Stubs.swift": {
-    "mtime": 1798015399.438668,
-    "seen": 1798093224.778913,
+    "mtime": 1798094060.3262289,
+    "seen": 1798094061.606066,
     "ast_hash": "dc7015b05345dc01fc9315883a5146d3",
     "semantic_hash": ""
   },
   "Tests/Bluetooth/main.swift": {
-    "mtime": 1798091381.9534054,
-    "seen": 1798093224.7789152,
+    "mtime": 1798094060.326319,
+    "seen": 1798094061.606071,
     "ast_hash": "1c2566555417ce02f9e85baf32853309",
     "semantic_hash": ""
   },
   "Tests/Gatekeeper/Stubs.swift": {
-    "mtime": 1798092265.4254522,
-    "seen": 1798093224.778917,
+    "mtime": 1798094060.3264647,
+    "seen": 1798094061.606071,
     "ast_hash": "a5b3efc4e031af86b0c581d14b2acaa3",
     "semantic_hash": ""
   },
   "Tests/Gatekeeper/main.swift": {
-    "mtime": 1798092265.4256551,
-    "seen": 1798093224.778919,
+    "mtime": 1798094060.326602,
+    "seen": 1798094061.606072,
     "ast_hash": "7e003dd785e4f21a413b0fb848f0b79e",
     "semantic_hash": ""
   },
   "Tests/UI/Stubs.swift": {
-    "mtime": 1798015757.9701629,
-    "seen": 1798093224.778923,
-    "ast_hash": "fb6ea04b08402069bd7fa0ee74f66bfe",
+    "mtime": 1798344444.9048893,
+    "seen": 1798344500.991371,
+    "ast_hash": "373d5244d6547b2f42a7cbf719c953ef",
     "semantic_hash": ""
   },
   "Tests/UI/main.swift": {
-    "mtime": 1798092265.4248283,
-    "seen": 1798093224.778924,
-    "ast_hash": "e9061eb9aa77b9cd8d2a29f7c41f96ae",
+    "mtime": 1798344444.9051728,
+    "seen": 1798344500.991372,
+    "ast_hash": "99573a9c702e0683f7be11e48cc5ab3f",
     "semantic_hash": ""
   },
   "linux/tests/test_logger.py": {
-    "mtime": 1798088374.2554421,
-    "seen": 1798093224.778999,
+    "mtime": 1798094060.3412158,
+    "seen": 1798094061.606101,
     "ast_hash": "88255e4ad83650788227416c9bf49e5d",
     "semantic_hash": ""
   },
   "linux/tests/test_settings.py": {
-    "mtime": 1798092281.7268474,
-    "seen": 1798093224.7790139,
+    "mtime": 1798094060.3421311,
+    "seen": 1798094061.606106,
     "ast_hash": "5f367f32c255a2806a8bb6a1d069da06",
+    "semantic_hash": ""
+  },
+  "Sources/DiscordWebhook.swift": {
+    "mtime": 1798344444.9039588,
+    "seen": 1798344500.9913542,
+    "ast_hash": "0dcb639d5b62ff20e82c73c260af3d88",
     "semantic_hash": ""
   }
 }

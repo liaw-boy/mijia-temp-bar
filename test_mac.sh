@@ -19,6 +19,7 @@ SWIFTC="${SWIFTC:-swiftc}"
     Sources/StatusFile.swift \
     Sources/NetworkSignature.swift \
     Sources/UpdateChecker.swift \
+    Sources/DiscordWebhook.swift \
     Sources/DeviceHistory.swift \
     Sources/ChartSampling.swift \
     Tests/Stubs.swift \

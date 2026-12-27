@@ -121,6 +121,13 @@ extension DashboardWindowController {
         humidityLowField = percentField()
         addRow(to: card, title: "濕度下限 (%)", caption: Self.humidityLowHint, controls: [humidityLowField])
         humidityLowCaption = card.lastCaption
+
+        // 用按鈕讀剪貼簿而不用輸入欄：App 沒有「編輯」選單，輸入欄收不到 ⌘V；網址也不必顯示出來
+        discordPasteButton = button("貼上網址", 80, #selector(handlePasteDiscordWebhook))
+        discordTestButton = button("測試", 56, #selector(handleTestDiscordWebhook))
+        discordRemoveButton = button("移除", 56, #selector(handleRemoveDiscordWebhook))
+        addRow(to: card, title: "Discord 通知", caption: "", controls: [discordPasteButton, discordTestButton, discordRemoveButton])
+        discordCaption = card.lastCaption
         endSection(card, at: &cursor)
 
         // 3. 居家感應
@@ -339,9 +346,20 @@ extension DashboardWindowController {
         humidityHighField.isEnabled = NotificationManager.shared.isHumidityAlertEnabled
         humidityLowField.isEnabled = NotificationManager.shared.isHumidityAlertEnabled
 
+        reloadDiscordRow()
         reloadDeviceSection()
         reloadLaunchAtLogin()
         updatePresenceStatus()
+    }
+
+    private func reloadDiscordRow() {
+        guard !isTestingDiscord else { return }  // 測試中不能移除，否則測試成功後又會存回去
+        let connected = DiscordWebhook.url != nil
+        discordPasteButton.isEnabled = true
+        discordTestButton.isEnabled = connected
+        discordRemoveButton.isEnabled = connected
+        discordCaption?.stringValue = connected ? "已連接，上方開啟的警示也會傳到 Discord。" : "在 Discord 頻道設定複製 Webhook 網址，再按「貼上網址」。"
+        discordCaption?.textColor = .textSecondary
     }
 
     func updatePresenceStatus() {
@@ -577,6 +595,42 @@ extension DashboardWindowController {
     @objc private func handleToggleLowBatteryNotification() {
         NotificationManager.shared.isEnabled = (lowBatteryCheckbox.state == .on)
         onSettingsChanged?()
+    }
+
+    @objc private func handlePasteDiscordWebhook() {
+        guard let url = DiscordWebhook.parse(pasteboard.string(forType: .string) ?? "") else {
+            reloadDiscordRow()
+            warn(discordCaption, "沒有變更：剪貼簿裡不是 Discord Webhook 網址。")
+            return
+        }
+        sendDiscordTest(to: url)
+    }
+
+    @objc private func handleTestDiscordWebhook() {
+        if let url = DiscordWebhook.url { sendDiscordTest(to: url) }
+    }
+
+    @objc private func handleRemoveDiscordWebhook() {
+        DiscordWebhook.url = nil
+        reloadDiscordRow()
+    }
+
+    /// 測試訊息送達才儲存網址，存下來的一定是能用的
+    private func sendDiscordTest(to url: URL) {
+        isTestingDiscord = true
+        for button in [discordPasteButton, discordTestButton, discordRemoveButton] { button?.isEnabled = false }
+        discordCaption?.stringValue = "傳送測試訊息中..."
+        discordCaption?.textColor = .textSecondary
+        DiscordWebhook.send(title: "MijiaTempBar 測試訊息", body: "看到這則訊息，代表警示可以傳到這個頻道。", to: url, waitForNetwork: false) { [weak self] failure in
+            if failure == nil { DiscordWebhook.url = url }
+            self?.isTestingDiscord = false
+            self?.reloadDiscordRow()
+            if let failure {
+                self?.warn(self?.discordCaption, failure)
+            } else {
+                self?.discordCaption?.stringValue = "已送出測試訊息，請到 Discord 查看。"
+            }
+        }
     }
 
     @objc private func handleRetentionChanged() {
