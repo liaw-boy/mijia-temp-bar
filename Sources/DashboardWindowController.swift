@@ -68,6 +68,7 @@ final class DashboardWindowController: NSWindowController {
 
     // 3. 外觀與通知
     var stylePopUp: NSPopUpButton!
+    var palettePopUp: NSPopUpButton!
     var hideWhenDisconnectedCheckbox: NSSwitch!
     var lowBatteryCheckbox: NSSwitch!
     var humidityAlertCheckbox: NSSwitch!

@@ -152,17 +152,22 @@ func luminance(_ color: NSColor) -> CGFloat {
 }
 let inks: [(String, NSColor)] = [("溫度", .metricTemperature), ("濕度", .metricHumidity), ("電量", .metricBattery), ("低電量", .metricWarning),
                                  ("注意", .statusAttention), ("主要文字", .textPrimary), ("次要文字", .textSecondary)]
+check(PanelPalette.isVivid, "預設用鮮豔配色")
+for vivid in [true, false] {
+PanelPalette.isVivid = vivid
 for look in [NSAppearance.Name.aqua, .darkAqua] {
     NSAppearance(named: look)!.performAsCurrentDrawingAppearance {
         for (name, ink) in inks {
             for paper in [NSColor.pageFill, .metricSurface] {
                 let (x, y) = (luminance(ink), luminance(paper))
                 let ratio = (max(x, y) + 0.05) / (min(x, y) + 0.05)
-                check(ratio >= 4.5, "\(name)對比 \(ratio) (\(look.rawValue))")
+                check(ratio >= 4.5, "\(name)對比 \(ratio) (\(look.rawValue)，\(vivid ? "鮮豔" : "柔和"))")
             }
         }
     }
 }
+}
+PanelPalette.isVivid = true
 
 // 狀態列五種樣式都不用表情符號，而且都有 VoiceOver 名稱
 let trayButton = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 120, height: 24))
@@ -378,6 +383,38 @@ if let path = ProcessInfo.processInfo.environment["SETTINGS_PNG"], let view = da
     view.cacheDisplay(in: view.bounds, to: image)
     try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
 }
+
+// 面板配色：選了就記住，並要求整個面板重畫
+final class RedrawProbe: NSView {  // needsDisplay 在離屏時讀回來一律是 false，改記有沒有被要求
+    var asked = false
+    override var needsDisplay: Bool { didSet { asked = true } }
+}
+let probe = RedrawProbe()
+dashboard.chartView.superview!.addSubview(probe)
+func choosePalette(_ index: Int) -> CGFloat {
+    probe.asked = false
+    dashboard.palettePopUp.selectItem(at: index)
+    _ = dashboard.palettePopUp.sendAction(dashboard.palettePopUp.action, to: dashboard.palettePopUp.target)
+    check(probe.asked, "換配色後圖表頁要重畫")
+    return NSColor.metricBattery.usingColorSpace(.sRGB)!.saturationComponent
+}
+check(dashboard.palettePopUp.titleOfSelectedItem == "鮮豔", "選單顯示預設配色")
+func panelPicture() -> [Data] {
+    [dashboard.humTrack!, dashboard.statusDotLabel!].map { view in
+        let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: image)
+        return image.tiffRepresentation!
+    }
+}
+let vividPicture = panelPicture()
+let soft = choosePalette(1), softSaved = !PanelPalette.isVivid
+check(zip(vividPicture, panelPicture()).allSatisfy { $0 != $1 }, "刻度軌與狀態文字畫出來的顏色真的變了")
+dashboard.palettePopUp.selectItem(at: 0)
+dashboard.reloadSettingsValues()
+check(dashboard.palettePopUp.titleOfSelectedItem == "柔和", "設定頁載入已存的配色")
+let vivid = choosePalette(0)
+check(softSaved && PanelPalette.isVivid && vivid > soft + 0.3, "鮮豔的彩度明顯高於柔和")
+probe.removeFromSuperview()
 
 check(dashboard.selectedDeviceID == b.id && !dashboard.exportButton.isEnabled && dashboard.refreshButton.toolTip != nil,
       "沒有紀錄時不能匯出；不能手動更新時說明原因")

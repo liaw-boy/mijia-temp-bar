@@ -93,6 +93,11 @@ extension DashboardWindowController {
             stylePopUp.menu?.addItem(item)
         }
         addRow(to: card, title: "圖示樣式", caption: nil, controls: [stylePopUp])
+        palettePopUp = popUp(96)
+        palettePopUp.addItems(withTitles: ["鮮豔", "柔和"])
+        palettePopUp.target = self
+        palettePopUp.action = #selector(handlePaletteChanged)
+        addRow(to: card, title: "面板配色", caption: "溫度、濕度、電量與圖表的顏色；狀態列圖示不變。", controls: [palettePopUp])
         hideWhenDisconnectedCheckbox = checkbox(#selector(handleToggleHideWhenDisconnected))
         addRow(to: card, title: "僅連線時顯示", caption: "所有裝置都連不到時隱藏圖示；再開一次 App 會顯示 10 秒。", controls: [hideWhenDisconnectedCheckbox])
         launchAtLoginCheckbox = checkbox(#selector(handleToggleLaunchAtLogin))
@@ -346,6 +351,7 @@ extension DashboardWindowController {
         // 樣式
         let currentStyle = UserDefaults.standard.integer(forKey: "DisplayStyle")
         stylePopUp.selectItem(withTag: currentStyle)
+        palettePopUp.selectItem(at: PanelPalette.isVivid ? 0 : 1)
 
         // 隱藏與通知
         hideWhenDisconnectedCheckbox.state = UserDefaults.standard.bool(forKey: "HideWhenDisconnected") ? .on : .off
@@ -575,6 +581,15 @@ extension DashboardWindowController {
             onStyleChanged?(style)
             onSettingsChanged?()
         }
+    }
+
+    @objc private func handlePaletteChanged() {
+        PanelPalette.isVivid = palettePopUp.indexOfSelectedItem == 0
+        func redraw(_ view: NSView) {
+            view.needsDisplay = true
+            view.subviews.forEach(redraw)
+        }
+        redraw(mainContainer)
     }
 
     @objc private func handleToggleHideWhenDisconnected() {
